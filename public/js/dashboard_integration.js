@@ -794,8 +794,6 @@ const DI = {
       case 'observer': /* Observer wires up per-match */ break;
       default: console.warn('[DI.boot] Unknown type:', type);
     }
-    return PP.data._ready === true;
-
     // Replace auth functions globally after boot
     window.doLogin = async () => {
       const email = document.getElementById('login-email')?.value?.trim() ?? '';
@@ -810,6 +808,7 @@ const DI = {
       await AuthDI.register(email, pw, name, role);
     };
     window.signOut = () => AuthDI.signOut();
+    return PP.data._ready === true;
   },
 
   /** Attach a fixture for display only; persistence is explicitly blocked until the approved backend writer exists. */
