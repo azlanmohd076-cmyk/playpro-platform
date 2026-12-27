@@ -295,6 +295,7 @@ const ParentDI = {
     try {
       const profile = await Auth.profile();
       if (!profile) { _Loading.hide(); _showAuthError(); return; }
+      PP.data.user = { name: profile.fullName, role: profile.role, email: profile.email };
 
       const wardIds = await UserRepo.myWardIds();
       if (!wardIds.length) { _Loading.hide(); _showNoWardError(); return; }
@@ -355,6 +356,7 @@ const PlayerDI = {
     try {
       const profile = await Auth.profile();
       if (!profile) { _Loading.hide(); _showAuthError(); return; }
+      PP.data.user = { name: profile.fullName, role: profile.role, email: profile.email };
 
       this.playerId = await UserRepo.myPlayerId();
       if (!this.playerId) { _Loading.hide(); _showClaimPrompt(); return; }
