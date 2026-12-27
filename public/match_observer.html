@@ -1119,18 +1119,27 @@ function computeRatings() {
 
 async function finaliseMatch() {
   stopClock();
-  persistEvents();  // save to localStorage immediately
+  persistEvents(); // local recovery copy only; this is not a database save.
 
-  // If a real fixture is wired (DI.wireObserver called), use live DB
-  if (typeof simulateDBWrite === 'function') {
-    const result = await simulateDBWrite();
-    if (result && !result.ok && result.reason !== 'no_fixture') {
-      toast('⚠️ Save issue — data preserved locally. Retry when online.');
-    }
+  let result = null;
+  try {
+    result = typeof simulateDBWrite === 'function'
+      ? await simulateDBWrite()
+      : { ok: false, reason: 'observer_backend_unavailable' };
+  } catch (error) {
+    console.error('[Match Observer] Persistence check failed:', error);
+    result = { ok: false, reason: 'observer_backend_unavailable' };
   }
 
   document.getElementById('ft-overlay').classList.add('hidden');
-  toast('✅ Match complete — DNA & Passport updated');
+  if (!result?.ok) {
+    const detail = result?.message || 'Sambungan simpanan perlawanan belum tersedia untuk database ini.';
+    toast('⚠️ Ringkasan sahaja — belum disimpan ke database. ' + detail);
+    showFinalSummary();
+    return;
+  }
+
+  toast('✅ Rekod perlawanan berjaya disimpan ke database.');
   showFinalSummary();
 }
 
@@ -1369,8 +1378,12 @@ async function startMatch_wrapped() {
   // Wire Supabase if a fixture_id is in the URL: ?fixture=<uuid>
   const urlFixtureId = new URLSearchParams(window.location.search).get('fixture');
   if (urlFixtureId && typeof DI !== 'undefined') {
-    await DI.wireObserver(urlFixtureId);
-    toast('📡 Linked to fixture: ' + urlFixtureId.slice(0,8) + '…');
+    const link = await DI.wireObserver(urlFixtureId);
+    if (link?.fixture) {
+      toast('📋 Fixture dimuatkan. Simpanan database belum tersedia; rekod kekal setempat.');
+    } else {
+      toast('⚠️ Fixture tidak dapat dimuatkan. Perlawanan ini hanya setempat.');
+    }
   }
 }
 // Override the original startMatch call
@@ -1383,8 +1396,8 @@ document.querySelector('.start-btn').onclick = startMatch_wrapped;
      PLAYPRO_SUPABASE_URL  = Project URL  (e.g. https://abcxyz.supabase.co)
      PLAYPRO_SUPABASE_ANON_KEY = anon/public key (starts with eyJ...)
   ──────────────────────────────────────────────────────────────── */
-  window.PLAYPRO_SUPABASE_URL      = 'https://muirhenvjruvfxenoaxm.supabase.co';
-  window.PLAYPRO_SUPABASE_ANON_KEY = 'sb_publishable_exWFL10h8zcpyFyEdq7jAw_XoBl2RwZ';
+  window.PLAYPRO_SUPABASE_URL      = 'https://wxalcnpsbijxfmnzswxd.supabase.co';
+  window.PLAYPRO_SUPABASE_ANON_KEY = 'sb_publishable_RDvFQ6pDqHwWtbcP3z66RQ__2SzDr6S';
 </script>
 <script src="/js/supabase.js"></script>
 <script src="/js/repositories.js"></script>
