@@ -1,1 +1,63 @@
-<!doctype html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PlayPro — Player Card</title></head><body><main id="app">⚽ Memuatkan Player Card…</main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script>const SB=supabase.createClient('https://wxalcnpsbijxfmnzswxd.supabase.co','sb_publishable_RDvFQ6pDqHwWtbcP3z66RQ__2SzDr6S');const ref=new URLSearchParams(location.search).get('passport')||new URLSearchParams(location.search).get('id');async function load(){if(!ref)return;const byId=/^[0-9a-f-]{36}$/i.test(ref);let q=SB.from('players').select('id,full_name,preferred_name,position,photo_url,club_id,football_passport_no,verification_status,dna_overall,dna_technical,dna_physical,dna_mental,dna_tactical,dna_goalkeeper');const r=byId?await q.eq('id',ref).single():await q.eq('football_passport_no',ref).single();if(r.error){app.textContent='Player tidak dijumpai';return}app.innerHTML='<h1>'+ (r.data.preferred_name||r.data.full_name||'—')+'</h1><p>Passport: '+(r.data.football_passport_no||'—')+'</p><p>DNA OVR: '+(r.data.dna_overall??'—')+' · '+(r.data.verification_status||'unverified')+'</p><p>TEC '+(r.data.dna_technical??'—')+' · PHY '+(r.data.dna_physical??'—')+' · MEN '+(r.data.dna_mental??'—')+' · TAC '+(r.data.dna_tactical??'—')+' · GK '+(r.data.dna_goalkeeper??'—')+'</p>}load();</script></body></html>
+<!doctype html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PlayPro — Player Card</title></head><body><main id="app">⚽ Memuatkan Player Card…</main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script>
+const SB = supabase.createClient(
+  'https://wxalcnpsbijxfmnzswxd.supabase.co',
+  'sb_publishable_RDvFQ6pDqHwWtbcP3z66RQ__2SzDr6S'
+);
+const app = document.getElementById('app');
+const identifier = new URLSearchParams(window.location.search).get('passport')
+  || new URLSearchParams(window.location.search).get('id');
+
+function showMessage(message) {
+  app.textContent = message;
+}
+
+function addText(tagName, value) {
+  const node = document.createElement(tagName);
+  node.textContent = String(value ?? '—');
+  app.appendChild(node);
+}
+
+async function loadPlayerCard() {
+  if (!identifier) {
+    showMessage('Masukkan nombor Passport atau ID pemain untuk melihat kad.');
+    return;
+  }
+
+  const isUuid = /^[0-9a-f-]{36}$/i.test(identifier);
+  let request = SB.from('players').select(
+    'id,full_name,preferred_name,position,photo_url,club_id,passport_number,kyc_status,dna_overall,dna_technical,dna_physical,dna_mental,dna_tactical,dna_goalkeeper'
+  );
+  request = isUuid
+    ? request.eq('id', identifier)
+    : request.eq('passport_number', identifier);
+
+  const { data, error } = await request.maybeSingle();
+  if (error) {
+    console.error('[Player Card] Database query failed:', error.message);
+    showMessage('Kad pemain tidak dapat dimuatkan buat masa ini.');
+    return;
+  }
+  if (!data) {
+    showMessage('Rekod pemain tidak dijumpai.');
+    return;
+  }
+
+  app.replaceChildren();
+  const title = document.createElement('h1');
+  title.textContent = data.preferred_name || data.full_name || 'Pemain PlayPro';
+  app.appendChild(title);
+  addText('p', 'Passport: ' + (data.passport_number || 'Belum ditetapkan'));
+  addText('p', 'Status KYC: ' + (data.kyc_status || 'unverified'));
+  addText('p', 'DNA OVR: ' + (data.dna_overall ?? '—'));
+  addText('p', 'TEC ' + (data.dna_technical ?? '—')
+    + ' · PHY ' + (data.dna_physical ?? '—')
+    + ' · MEN ' + (data.dna_mental ?? '—')
+    + ' · TAC ' + (data.dna_tactical ?? '—')
+    + ' · GK ' + (data.dna_goalkeeper ?? '—'));
+}
+
+loadPlayerCard().catch(error => {
+  console.error('[Player Card] Unexpected error:', error);
+  showMessage('Kad pemain tidak dapat dimuatkan buat masa ini.');
+});
+</script></body></html>
