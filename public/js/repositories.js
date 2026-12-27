@@ -1198,7 +1198,7 @@ const PublicRepo = {
     return _norm(data ?? []);
   },
   async topScorers(leagueId = null, limit = 10) {
-    let q = SB.from('v_top_scorers').select('*').order('goals', { ascending: false }).limit(limit);
+    let q = SB.from('v_top_scorers').select('*').order('total_goals', { ascending: false }).limit(limit);
     if (leagueId) q = q.eq('league_id', leagueId);
     const { data, error } = await q;
     if (error) { console.error('[PublicRepo.topScorers]', error.message); return []; }
