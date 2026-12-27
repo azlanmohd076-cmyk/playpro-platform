@@ -294,3 +294,14 @@ Yang **TIDAK** berubah: `DEC-001`…`DEC-038` (beku) · skop terkunci (`leagues`
 | 2026-09-10 (malam 6) | Addendum CTO daripada semakan Reviewer: 4 temuan **`[GIT]`** direkod di `PEER_REVIEW_2026-09-10.md` §9 — `DRIFT-013` (observer mungkin tak menyimpan + ✅ palsu) · `DRIFT-014` (penulis 404 itu menunjuk ke skema lain: 6 lajur tiada, `sequence`/`recorded_by`/`voided_*` ditinggalkan) · `DRIFT-015` (`savePlayerStats` upsert terus + `trg_fixture_status_pipeline` = dua arkitektur bersaing) · `DRIFT-016` (3 skrip 404 pada 6 halaman, termasuk `playpro_audit_fixes.js`). Diletak larangan `WO-29`: jangan "baiki 404" dengan menyalin fail. **Tiada keputusan beku diubah** |
 | 2026-09-10 (malam 5) | **Semakan bebas Reviewer (ChatGPT) diterima + disimpan** (`PEER_REVIEW_2026-09-10.md`). 3 angka `[DB]` kami **lapuk** (14→**20** fungsi, 57→**61** policy, 0→**4** migration) dan dibetulkan di `EVIDENCE.md`/`ENVIRONMENT.md`; `DEC-039 (PROPOSED)` ditambah. **Tiada keputusan beku diubah** |
 | 2026-09-10 (malam 4) | CEO jawab K1 → **`DEC-038`**: ASAS sah selagi akaun hidup; 12 bulan hanya LANJUT. 4 akibat direkod (`expires_at` null untuk ASAS · umur wajib dikira dari `date_of_birth` setiap perlawanan · kategori perlu simpan "tahap diwajibkan" · renewal LANJUT = rekod baharu, append). **Halangan semantik untuk fasa SKEMA = NOL.** R-04/R-07 kekal ditangguh seperti diarah |
+
+
+---
+
+## H. Addendum kelulusan Option C — 2026-12-28
+
+**DEC-041 — Option C: kelulusan Owner direkodkan.** Pada 2026-12-28, Owner secara jelas meluluskan Option C bagi WO-35: `match_events` menjadi ledger peristiwa tunggal; keputusan rasmi `match_results` diterbitkan daripada ledger melalui proses backend; `player_match_stats` ialah output derivasi; dan trigger keputusan rasmi mengemas kini `standings` secara automatik. Pembetulan/void event mesti menghasilkan derivasi semula yang boleh dijejak, bukan suntingan statistik klien.
+
+**Had kelulusan ini:** ia menyelesaikan pilihan seni bina pada pihak Owner, tetapi tidak mengetepikan gerbang DDL yang sedia ada. Rekod DEC-041 asal mensyaratkan kelulusan CEO + Owner; tandatangan CEO masih perlu direkodkan sebelum keputusan menjadi beku sepenuhnya. Reka bentuk skema, migration, dan pelaksanaan production juga kekal menunggu WO-08 (eksport/baseline kebenaran production), WO-20 (landasan dev), WO-37 (DDL tugasan pegawai/peserta), WO-38 (laluan pembetulan keputusan), dan gerbang Fasa 2C.
+
+Tiada DDL production dibenarkan atau dilaksanakan oleh addendum ini.
