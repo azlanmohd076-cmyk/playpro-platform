@@ -12,9 +12,14 @@
 'use strict';
 
 /* ── Environment ──────────────────────────────────────────────── */
+// Project routing is intentionally centralised here so older HTML inline values cannot
+// silently keep pointing this frontend at a different Supabase project.
+window.PLAYPRO_SUPABASE_URL = 'https://wxalcnpsbijxfmnzswxd.supabase.co';
+window.PLAYPRO_SUPABASE_ANON_KEY = 'sb_publishable_RDvFQ6pDqHwWtbcP3z66RQ__2SzDr6S';
+
 const PLAYPRO_CONFIG = {
-  supabaseUrl:     window.PLAYPRO_SUPABASE_URL     || 'https://muirhenvjruvfxenoaxm.supabase.co',
-  supabaseAnonKey: window.PLAYPRO_SUPABASE_ANON_KEY || 'sb_publishable_exWFL10h8zcpyFyEdq7jAw_XoBl2RwZ',
+  supabaseUrl: 'https://wxalcnpsbijxfmnzswxd.supabase.co',
+  supabaseAnonKey: 'sb_publishable_RDvFQ6pDqHwWtbcP3z66RQ__2SzDr6S',
   authRedirectUrl: window.PLAYPRO_SUPABASE_REDIRECT_URL || `${window.location.origin}/auth/callback`,
   defaultPageSize: 50,
   cacheTtlMs:      30_000,
