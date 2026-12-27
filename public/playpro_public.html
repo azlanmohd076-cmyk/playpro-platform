@@ -902,149 +902,14 @@ input,select{font-family:var(--font)}
 /* ─────────────────────────────────────────────────────────
    DATA — Demo dataset (replaces Supabase calls in prototype)
 ───────────────────────────────────────────────────────── */
-const DATA = {
-  leagues:[
-    {id:'l1',name:'Liga 1 Seremban U21',status:'active',tier:'youth',
-     clubs:8,season:'2025/26',founded:2019,description:'U21 youth league serving Seremban district'},
-    {id:'l2',name:'Liga Premier Negeri Sembilan',status:'active',tier:'liga_premier',
-     clubs:12,season:'2025/26',founded:2015,description:'Second division state league'},
-    {id:'l3',name:'Liga Super Selangor',status:'active',tier:'liga_super',
-     clubs:10,season:'2025/26',founded:2010,description:'Top flight Selangor competition'},
-    {id:'l4',name:'FA Cup Negeri Sembilan',status:'upcoming',tier:'state',
-     clubs:16,season:'2026',founded:2012,description:'State knockout cup competition'},
-    {id:'l5',name:'Liga Veteran Seremban',status:'completed',tier:'amateur',
-     clubs:6,season:'2024/25',founded:2020,description:'35+ veteran competition'},
-  ],
-  clubs:[
-    {id:'c1',name:'FC Seremban U21',league:'l1',tier:'youth',
-     dna:{tech:68,phys:72,ment:71,tact:65,overall:69},passport:62,players:22,
-     description:'Youth development club based in Seremban, Negeri Sembilan.'},
-    {id:'c2',name:'Nilai FC',league:'l1',tier:'youth',
-     dna:{tech:74,phys:70,ment:69,tact:73,overall:72},passport:67,players:20,
-     description:'Competitive U21 outfit from Nilai township.'},
-    {id:'c3',name:'Port Dickson Athletic',league:'l2',tier:'liga_premier',
-     dna:{tech:76,phys:75,ment:78,tact:74,overall:76},passport:71,players:28,
-     description:'Semi-professional club from the coastal district.'},
-    {id:'c4',name:'Seremban City FC',league:'l2',tier:'liga_premier',
-     dna:{tech:72,phys:68,ment:74,tact:71,overall:71},passport:66,players:26,
-     description:'City club representing central Seremban.'},
-    {id:'c5',name:'Petaling Jaya FC',league:'l3',tier:'liga_super',
-     dna:{tech:82,phys:80,ment:84,tact:81,overall:82},passport:78,players:32,
-     description:'Established Liga Super club from the Klang Valley.'},
-    {id:'c6',name:'Subang Jaya United',league:'l3',tier:'liga_super',
-     dna:{tech:79,phys:78,ment:76,tact:80,overall:78},passport:74,players:30,
-     description:'Top-flight club with strong academy pipeline.'},
-  ],
-  players:[
-    {id:'p1',name:'Ahmad Zulkifli',preferred:'Zulkifli',pos:'midfielder',
-     club:'c1',age:21,nationality:'Malaysian',height:175,weight:70,
-     photo:null,passport:72,band:'advanced',
-     dna:{tech:74,phys:71,ment:84,tact:80,overall:77},
-     potential:{score:88,cat:'national_prospect'},
-     attrs:{
-       technical:{passing:14,dribbling:15,finishing:11,first_touch:14,tackling:9,heading:11},
-       physical:{pace:14,stamina:15,strength:12,agility:13},
-       mental:{leadership:13,composure:16,teamwork:15,work_rate:17},
-       tactical:{positioning:15,vision:16,decision_making:15,anticipation:14}
-     },
-     stats:{apps:18,goals:4,assists:7,yellows:2,reds:0},
-     timeline:[
-       {icon:'⚽',title:'Joined FC Seremban U21',date:'Jan 2024'},
-       {icon:'🏆',title:'Liga 1 Seremban U21 — Champion',date:'Dec 2024'},
-       {icon:'🌟',title:'First DNA Assessment',date:'Feb 2025'},
-       {icon:'📈',title:'Passport Score reached 70+',date:'Apr 2025'},
-     ],
-     claimed:false},
-    {id:'p2',name:'Fariz Ibrahim',preferred:'Fariz',pos:'forward',
-     club:'c1',age:19,nationality:'Malaysian',height:178,weight:73,
-     photo:null,passport:68,band:'developing',
-     dna:{tech:71,phys:74,ment:68,tact:65,overall:70},
-     potential:{score:82,cat:'national_prospect'},
-     attrs:{
-       technical:{passing:11,dribbling:13,finishing:16,first_touch:13,tackling:7,heading:14},
-       physical:{pace:16,stamina:14,strength:13,agility:15},
-       mental:{leadership:10,composure:13,teamwork:14,work_rate:14},
-       tactical:{positioning:12,vision:11,decision_making:13,anticipation:12}
-     },
-     stats:{apps:16,goals:11,assists:3,yellows:3,reds:0},
-     timeline:[
-       {icon:'⚽',title:'Joined FC Seremban U21',date:'Mar 2024'},
-       {icon:'🥇',title:'Top Scorer — Liga 1 Seremban',date:'Dec 2024'},
-     ],
-     claimed:false},
-    {id:'p3',name:'Azrul Nizam',preferred:'Azrul',pos:'defender',
-     club:'c2',age:22,nationality:'Malaysian',height:183,weight:80,
-     photo:null,passport:65,band:'developing',
-     dna:{tech:64,phys:76,ment:70,tact:74,overall:71},
-     potential:{score:70,cat:'regional_prospect'},
-     attrs:{
-       technical:{passing:10,dribbling:9,finishing:8,first_touch:11,tackling:14,heading:13},
-       physical:{pace:13,stamina:15,strength:16,agility:11},
-       mental:{leadership:14,composure:13,teamwork:16,work_rate:15},
-       tactical:{positioning:15,vision:12,decision_making:14,anticipation:13}
-     },
-     stats:{apps:20,goals:1,assists:2,yellows:4,reds:1},
-     timeline:[
-       {icon:'⚽',title:'Joined Nilai FC',date:'Aug 2023'},
-       {icon:'🛡️',title:'Club Captain appointed',date:'Jan 2025'},
-     ],
-     claimed:false},
-    {id:'p4',name:'Hafiz Rahman',preferred:'Hafiz',pos:'goalkeeper',
-     club:'c3',age:24,nationality:'Malaysian',height:188,weight:85,
-     photo:null,passport:71,band:'advanced',
-     dna:{tech:68,phys:72,ment:76,tact:70,overall:72},
-     potential:{score:75,cat:'regional_prospect'},
-     attrs:{
-       technical:{passing:9,dribbling:5,finishing:4,first_touch:10,tackling:6,heading:11},
-       physical:{pace:10,stamina:14,strength:15,agility:12},
-       mental:{leadership:15,composure:16,teamwork:14,work_rate:13},
-       tactical:{positioning:15,vision:13,decision_making:15,anticipation:14}
-     },
-     stats:{apps:22,goals:0,assists:0,yellows:1,reds:0},
-     timeline:[
-       {icon:'🧤',title:'Joined Port Dickson Athletic',date:'Jul 2022'},
-       {icon:'🌟',title:'Liga Premier Golden Glove',date:'May 2024'},
-     ],
-     claimed:false},
-    {id:'p5',name:'Syafiq Aizat',preferred:'Syafiq',pos:'midfielder',
-     club:'c5',age:23,nationality:'Malaysian',height:172,weight:68,
-     photo:null,passport:79,band:'advanced',
-     dna:{tech:82,phys:79,ment:81,tact:83,overall:81},
-     potential:{score:86,cat:'elite_prospect'},
-     attrs:{
-       technical:{passing:16,dribbling:15,finishing:13,first_touch:16,tackling:11,heading:10},
-       physical:{pace:15,stamina:16,strength:12,agility:16},
-       mental:{leadership:14,composure:17,teamwork:16,work_rate:16},
-       tactical:{positioning:16,vision:17,decision_making:16,anticipation:15}
-     },
-     stats:{apps:24,goals:7,assists:11,yellows:1,reds:0},
-     timeline:[
-       {icon:'⚽',title:'Joined Petaling Jaya FC',date:'Jan 2022'},
-       {icon:'🌟',title:'U23 National Team call-up',date:'Jun 2024'},
-       {icon:'🏆',title:'Liga Super Champion',date:'Dec 2024'},
-     ],
-     claimed:false},
-  ],
-  standings:{
-    l1:[
-      {pos:1,club:'c1',name:'FC Seremban U21',p:16,w:11,d:2,l:3,gf:34,ga:18,gd:16,pts:35},
-      {pos:2,club:'c2',name:'Nilai FC',p:16,w:10,d:3,l:3,gf:29,ga:16,gd:13,pts:33},
-      {pos:3,club:'c4',name:'Seremban City FC',p:16,w:8,d:4,l:4,gf:26,ga:22,gd:4,pts:28},
-      {pos:4,club:'c3',name:'Port Dickson Athletic',p:16,w:7,d:2,l:7,gf:24,ga:28,gd:-4,pts:23},
-    ],
-    l2:[
-      {pos:1,club:'c3',name:'Port Dickson Athletic',p:18,w:12,d:3,l:3,gf:38,ga:19,gd:19,pts:39},
-      {pos:2,club:'c4',name:'Seremban City FC',p:18,w:10,d:4,l:4,gf:32,ga:22,gd:10,pts:34},
-    ]
-  },
-  fixtures:[
-    {id:'f1',home:'FC Seremban U21',away:'Nilai FC',home_score:2,away_score:1,
-     league:'Liga 1 Seremban U21',date:'8 Jun 2026',status:'live',minute:67},
-    {id:'f2',home:'Port Dickson Athletic',away:'Seremban City FC',home_score:null,away_score:null,
-     league:'Liga Premier NS',date:'10 Jun 2026',status:'upcoming',minute:null},
-    {id:'f3',home:'Petaling Jaya FC',away:'Subang Jaya United',home_score:3,away_score:1,
-     league:'Liga Super Selangor',date:'7 Jun 2026',status:'completed',minute:null},
-  ]
+// Live data is assigned by PublicDI.boot() via window.DATA (var keeps the
+// classic-script binding in sync with that assignment). No demo records ship.
+var DATA = {
+  leagues: [],
+  clubs: [],
+  players: [],
+  standings: {},
+  fixtures: []
 };
 
 /* ─────────────────────────────────────────────────────────
@@ -2181,9 +2046,12 @@ function roleLabel(role) {
    INIT
 ───────────────────────────────────────────────────────── */
 window.addEventListener('DOMContentLoaded', async () => {
-  // Boot with live Supabase data; PublicDI.boot() populates window.DATA
-  // then existing render functions use it automatically.
-  await DI.boot('public');
+  const ready = await DI.boot('public');
+  if (!ready) {
+    const target = document.getElementById('home-top-players');
+    if (target) target.innerHTML = '<div class="card card-pad" role="status">Data PlayPro belum dapat dimuatkan. Semak sambungan akaun dan cuba semula.</div>';
+    return;
+  }
   renderHome();
 });
 </script>
