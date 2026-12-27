@@ -1131,6 +1131,7 @@ async function finaliseMatch() {
     result = { ok: false, reason: 'observer_backend_unavailable' };
   }
 
+  M.databasePersisted = result?.ok === true;
   document.getElementById('ft-overlay').classList.add('hidden');
   if (!result?.ok) {
     const detail = result?.message || 'Sambungan simpanan perlawanan belum tersedia untuk database ini.';
@@ -1188,22 +1189,28 @@ function showFinalSummary() {
       return { p, s, nudges };
     });
 
-  // Render pipeline summary in feed
+  // Attribute movement is a client-side estimate unless the backend writer confirms a save.
+  const persisted = M.databasePersisted === true;
+  const panelBg = persisted ? 'var(--green-light)' : 'rgba(245,158,11,.12)';
+  const panelBorder = persisted ? 'var(--green)' : 'rgba(245,158,11,.55)';
+  const panelTitleColor = persisted ? 'var(--green-dark)' : '#92400e';
   const pipelineHTML = `
-    <div style="margin:12px 14px;background:var(--green-light);border-radius:var(--r);
-      border:1.5px solid var(--green);padding:14px">
-      <div style="font-size:13px;font-weight:700;color:var(--green-dark);margin-bottom:8px">
-        ⚙️ Pipeline Complete — DNA Updated
+    <div style="margin:12px 14px;background:${panelBg};border-radius:var(--r);
+      border:1.5px solid ${panelBorder};padding:14px">
+      <div style="font-size:13px;font-weight:700;color:${panelTitleColor};margin-bottom:8px">
+        ${persisted ? '✓ Database save confirmed' : '⚠️ Local summary only — not saved to database'}
       </div>
       ${summaryLines.slice(0,6).map(({p,s,nudges}) => `
-        <div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid rgba(0,179,65,.15)">
+        <div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid rgba(0,0,0,.08)">
           <div style="width:24px;font-size:12px;font-weight:700;color:var(--grey-500)">#${p.num}</div>
           <div style="flex:1;font-size:12px;font-weight:600;color:var(--grey-800)">${p.name}</div>
-          <div style="font-size:11px;color:var(--green-dark)">${nudges}</div>
+          <div style="font-size:11px;color:${panelTitleColor}">${nudges}</div>
           <div style="font-size:13px;font-weight:800;color:var(--grey-800)">${s.rating?.toFixed(1)||'—'}</div>
         </div>`).join('')}
-      <div style="font-size:11px;color:var(--grey-500);margin-top:8px">
-        ✓ Attributes updated · DNA recalculated · Position profiled · Passport scored
+      <div style="font-size:11px;color:var(--grey-600);margin-top:8px">
+        ${persisted
+          ? 'Database accepted the match record.'
+          : 'The values above are local estimates only. DNA and Football Passport were not recalculated or updated in the database.'}
       </div>
     </div>`;
 
