@@ -302,6 +302,27 @@ Yang **TIDAK** berubah: `DEC-001`…`DEC-038` (beku) · skop terkunci (`leagues`
 
 **DEC-041 — Option C: kelulusan Owner direkodkan.** Pada 2026-12-28, Owner secara jelas meluluskan Option C bagi WO-35: `match_events` menjadi ledger peristiwa tunggal; keputusan rasmi `match_results` diterbitkan daripada ledger melalui proses backend; `player_match_stats` ialah output derivasi; dan trigger keputusan rasmi mengemas kini `standings` secara automatik. Pembetulan/void event mesti menghasilkan derivasi semula yang boleh dijejak, bukan suntingan statistik klien.
 
-**Had kelulusan ini:** ia menyelesaikan pilihan seni bina pada pihak Owner, tetapi tidak mengetepikan gerbang DDL yang sedia ada. Rekod DEC-041 asal mensyaratkan kelulusan CEO + Owner; tandatangan CEO masih perlu direkodkan sebelum keputusan menjadi beku sepenuhnya. Reka bentuk skema, migration, dan pelaksanaan production juga kekal menunggu WO-08 (eksport/baseline kebenaran production), WO-20 (landasan dev), WO-37 (DDL tugasan pegawai/peserta), WO-38 (laluan pembetulan keputusan), dan gerbang Fasa 2C.
+**Status selepas addendum I:** pada 2026-12-28 Owner+CEO menandatangani DEC-041 dan membuka gerbang WO-08, WO-20, WO-37, WO-38 serta Fasa 2C untuk pelaksanaan terkawal. Status kelulusan tidak bermakna artefak eksport, landasan ujian, migration atau ujian telah selesai; bukti pelaksanaannya tetap direkod berasingan.
 
 Tiada DDL production dibenarkan atau dilaksanakan oleh addendum ini.
+
+
+---
+
+## I. Owner + CEO sign-off — Fasa 3B, 2026-12-28
+
+**Kelulusan bertandatangan oleh Owner dan CEO PlayPro yang sama.** Pada 2026-12-28, Owner mengisytiharkan dirinya juga CEO rasmi projek dan memberi kelulusan penuh untuk membuka sekatan tadbir urus bagi pelaksanaan Fasa 3B, termasuk:
+
+- WO-35 / DEC-041: Option C diluluskan sepenuhnya — `match_events` ialah event ledger tunggal; `match_results` ialah keputusan rasmi terbitan ledger; `player_match_stats` ialah output terkira; standings dikira semula secara automatik dan boleh diaudit.
+- WO-08: eksport keadaan sebenar production dan pembentukan baseline diluluskan untuk dilaksanakan.
+- WO-20: landasan development/disposable testing diluluskan untuk diwujudkan dan digunakan.
+- WO-37: pengesahan model pegawai/peserta dan penggunaan jadual production yang sebenar diluluskan.
+- WO-38: audit serta pembetulan laluan official-result correction/de-ratification diluluskan.
+- Semua tujuh langkah Fasa 2C dibuka untuk pelaksanaan dan pengesahan.
+- Pengukuhan RLS, view dan fungsi berkeistimewaan dibenarkan melalui migration berperingkat dengan ujian regresi dan pelan pemulihan.
+
+**Supersession:** addendum ini mengatasi sebarang catatan terdahulu yang menyatakan CEO sign-off belum ada atau WO-08/WO-20/WO-37/WO-38/Fasa 2C masih dilarang. DEC-022 dan §7 BOUNDARIES kekal sebagai rekod sejarah bagi turutan asal; kebenaran Owner+CEO bertarikh 2026-12-28 menjadi arahan semasa untuk Fasa 3B. Tiada keputusan domain lain diubah secara tersirat.
+
+**Batas bukti:** kelulusan ini ialah kebenaran untuk execute, bukan dakwaan bahawa kerja sudah complete. WO-08 hanya ditutup selepas baseline sebenar dieksport dan direkonsiliasi; WO-20 hanya ditutup selepas landasan ujian tersedia; WO-37/38 hanya ditutup selepas model/trigger sebenar disahkan; DDL production hanya ditutup selepas migration diuji dan post-check lulus.
+
+**Prinsip keselamatan:** tiada seed atau data pelanggan ditambah untuk ujian; tidak memadam data sedia ada; perubahan schema bersifat additive/least-privilege jika boleh; migration mempunyai urutan dan prosedur rollback; akses awam dikekalkan hanya untuk read models yang diluluskan dan endpoint awam yang memulangkan medan minimum.
