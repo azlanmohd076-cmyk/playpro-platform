@@ -90,6 +90,16 @@ BEGIN
     RAISE EXCEPTION 'anon can still SELECT from % public base tables',v_count;
   END IF;
 
+  SELECT COUNT(*) INTO v_count
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE n.nspname='public'
+    AND c.relkind='m'
+    AND has_table_privilege('anon',c.oid,'SELECT');
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'anon can still SELECT from % public materialized views',v_count;
+  END IF;
+
   -- Only these narrowly-scoped, read-only public RPCs may be executed by anon.
   SELECT COUNT(*) INTO v_count
   FROM pg_proc p
