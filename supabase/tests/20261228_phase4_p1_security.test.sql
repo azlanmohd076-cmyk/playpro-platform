@@ -192,8 +192,13 @@ begin
   end if;
   if has_table_privilege('anon','public.v_player_injuries_medical_secure','select')
      or not has_table_privilege('authenticated','public.v_player_injuries_medical_secure','select')
-     or has_table_privilege('authenticated','public.v_player_injuries_medical','select') then
+     or has_table_privilege('anon','public.v_player_injuries_medical','select') then
     raise exception 'Secure/legacy medical view grants are incorrect';
+  end if;
+  if position('null::text as diagnosis' in lower(pg_get_viewdef('public.v_player_injuries_medical'::regclass,true)))=0
+     or position('null::text as treatment_notes' in lower(pg_get_viewdef('public.v_player_injuries_medical'::regclass,true)))=0
+     or position('null::text as medical_notes' in lower(pg_get_viewdef('public.v_player_injuries_medical'::regclass,true)))=0 then
+    raise exception 'Legacy medical view exposes clinical values';
   end if;
   if position('null::text as diagnosis' in lower(pg_get_viewdef('public.v_active_injuries'::regclass,true)))=0
      or position('null::text as treatment_notes' in lower(pg_get_viewdef('public.v_active_injuries'::regclass,true)))=0
