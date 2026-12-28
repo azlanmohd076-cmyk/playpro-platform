@@ -90,6 +90,15 @@ input{display:block;width:100%;padding:12px;margin-top:5px;border:1px solid var(
 
     <div id="accountNotice" class="notice hidden" role="status" aria-live="polite"></div>
 
+    <section id="activateCoachPanel" class="panel hidden" aria-labelledby="activateCoachTitle">
+      <h2 id="activateCoachTitle">Aktifkan Profil Jurulatih</h2>
+      <p class="muted">Tindakan ini hanya mencipta satu rekod operasi milik akaun anda. Rekod bermula tanpa kelab, tidak aktif dan belum disahkan. Ia tidak memberikan akses skuad atau status berbayar.</p>
+      <div class="button-row">
+        <button id="activateCoachBtn" class="primary" type="button">Aktifkan Profil Jurulatih</button>
+      </div>
+      <div id="activateCoachMessage" class="notice hidden" role="status" aria-live="polite"></div>
+    </section>
+
     <section class="panel">
       <h2>Maklumat akaun Coach</h2>
       <div id="profileFacts" class="grid"></div>
@@ -220,7 +229,7 @@ function renderCoach(data){
   const assessor=(publicCoach&&publicCoach.assessor)||null;
   const name=(coachRow&&coachRow.full_name)||profile.full_name||session.user.user_metadata?.full_name||session.user.email||'Coach PlayPro';
   const photo=(coachRow&&coachRow.photo_url)||profile.avatar_url||null;
-  const role=profile.role||'coach';
+  const role=profile.role||'';
   const hasCoachRow=!!coachRow;
 
   $('coachName').textContent=name;
@@ -246,9 +255,11 @@ function renderCoach(data){
 
   if(hasCoachRow){
     $('coachRecordPanel').classList.remove('hidden');
+    $('activateCoachPanel').classList.add('hidden');
     $('coachRecordFacts').innerHTML=[
       fact('Lesen',coachRow.license||coachRow.coaching_licence),
       fact('Status rekod',coachRow.is_active?'Aktif':'Tidak aktif'),
+      fact('Penempatan kelab',coachRow.club_id?'Direkodkan oleh pihak berkuasa':'Belum ditetapkan'),
       fact('Tahun pengalaman',coachRow.years_experience),
       fact('Perlawanan dikendalikan',coachRow.matches_coached),
       fact('Menang',coachRow.wins),
@@ -258,12 +269,18 @@ function renderCoach(data){
     ].join('');
   }else{
     $('coachRecordPanel').classList.add('hidden');
-    setMessage('accountNotice',
-      role==='coach'
-        ?'Akaun ini mempunyai peranan Coach, tetapi belum mempunyai baris rekod operasi dalam jadual coaches. Profil akaun sebenar dipaparkan di sini; fungsi yang memerlukan rekod coaches disembunyikan. Tiada rekod baharu dicipta secara automatik.'
-        :'Akaun ini berjaya log masuk, tetapi peranan Coach belum dijumpai pada profil atau rekod coaches. Paparan akaun asas dikekalkan supaya halaman tidak menjadi kosong.',
-      'ok'
-    );
+    $('activateCoachPanel').classList.toggle('hidden',role!=='coach');
+    if(role==='coach'){
+      setMessage('accountNotice',
+        'Akaun anda mempunyai peranan Coach tetapi belum mempunyai rekod operasi. Gunakan butang “Aktifkan Profil Jurulatih” untuk mewujudkan rekod milik akaun ini. Rekod baharu tidak aktif, tiada kelab dan belum disahkan; tindakan ini tidak memberikan akses skuad atau status berbayar.',
+        'ok'
+      );
+    }else{
+      setMessage('accountNotice',
+        'Akaun ini berjaya log masuk, tetapi peranan Coach belum disahkan pada profil. Paparan akaun asas dikekalkan dan penciptaan rekod operasi Coach tidak dibenarkan.',
+        'ok'
+      );
+    }
   }
 
   if(assessor&&typeof assessor==='object'&&Object.keys(assessor).length){
@@ -307,6 +324,32 @@ async function refresh(){
     console.error('[Coach Profile] refresh failed:',error);
     showFatal('Sesi berjaya diperiksa, tetapi data profil gagal dimuatkan. Muat semula halaman atau cuba lagi. Butiran: '+(error.message||String(error)));
   }finally{refreshTask=null;}
+}
+async function activateCoachProfile(){
+  const button=$('activateCoachBtn');
+  button.disabled=true;
+  button.textContent='Sedang menyediakan profil…';
+  $('activateCoachMessage').classList.add('hidden');
+  try{
+    const {data,error}=await SB.rpc('create_my_coach_profile');
+    if(error)throw error;
+    if(!data||data.success!==true||!data.coach_id){
+      throw new Error('Pelayan tidak mengesahkan penciptaan rekod Coach.');
+    }
+    setMessage(
+      'activateCoachMessage',
+      data.created===true
+        ?'Rekod operasi Coach milik akaun anda berjaya diwujudkan. Rekod kekal tidak aktif dan belum mempunyai kelab; pengaktifan atau penempatan memerlukan tindakan berasingan pihak berkuasa.'
+        :'Rekod operasi Coach akaun ini sudah wujud. Profil sedang dimuat semula.',
+      'ok'
+    );
+    await refresh();
+  }catch(error){
+    setMessage('activateCoachMessage',error.message||'Profil Coach tidak dapat disediakan. Sila cuba lagi.','error');
+  }finally{
+    button.disabled=false;
+    button.textContent='Aktifkan Profil Jurulatih';
+  }
 }
 async function signIn(event){
   event.preventDefault();
@@ -355,6 +398,7 @@ async function signOut(){
 }
 
 $('loginForm').addEventListener('submit',signIn);
+$('activateCoachBtn').addEventListener('click',activateCoachProfile);
 $('googleBtn').addEventListener('click',signInGoogle);
 $('signOutBtn').addEventListener('click',signOut);
 $('retryBtn').addEventListener('click',()=>refresh());
