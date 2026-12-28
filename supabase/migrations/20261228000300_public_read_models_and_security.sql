@@ -156,7 +156,21 @@ AS $function$
     ),'[]'::jsonb),
 
     'suspensions', COALESCE((
-      SELECT jsonb_agg(to_jsonb(s) ORDER BY s.created_at DESC NULLS LAST)
+      SELECT jsonb_agg(jsonb_build_object(
+        'id',s.id,
+        'playerId',s.player_id,
+        'playerName',s.player_name,
+        'playerPosition',s.player_position,
+        'clubId',s.club_id,
+        'clubName',s.club_name,
+        'leagueId',s.league_id,
+        'leagueName',s.league_name,
+        'suspensionReason',s.suspension_reason,
+        'matchesSuspended',s.matches_suspended,
+        'matchesServed',s.matches_served,
+        'matchesRemaining',s.matches_remaining,
+        'isActive',s.is_active
+      ) ORDER BY s.created_at DESC NULLS LAST)
       FROM public.v_active_suspensions AS s
     ),'[]'::jsonb),
 
