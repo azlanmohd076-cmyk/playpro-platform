@@ -952,7 +952,7 @@ function renderLineup() {
    FULL TIME FLOW
 ═══════════════════════════════════════════════ */
 async function endMatchFlow() {
-  if(!M.started||M.events.length===0){toast('Rekod sekurang-kurangnya satu event sebelum tamat.');return;}
+  if(!M.started){toast('Perlawanan belum bermula.');return;}
   stopClock();
   try{
     const result=await window.ObserverDI.end();M.databaseDraftSaved=true;
