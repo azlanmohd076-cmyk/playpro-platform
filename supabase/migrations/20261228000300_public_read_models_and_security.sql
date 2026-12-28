@@ -4,6 +4,51 @@
 
 BEGIN;
 
+-- The public active-suspension view must not expose internal free-text notes.
+CREATE OR REPLACE VIEW public.v_active_suspensions AS
+SELECT
+  s.id,
+  s.player_id,
+  p.full_name AS player_name,
+  p.position AS player_position,
+  p.club_id,
+  cl.name AS club_name,
+  s.league_id,
+  l.name AS league_name,
+  s.suspension_reason,
+  s.matches_suspended,
+  s.matches_served,
+  s.matches_suspended - s.matches_served AS matches_remaining,
+  NULL::text AS reason_notes,
+  s.created_at
+FROM public.suspensions AS s
+JOIN public.players AS p ON p.id=s.player_id
+LEFT JOIN public.clubs AS cl ON cl.id=p.club_id
+JOIN public.leagues AS l ON l.id=s.league_id
+WHERE s.is_active=true
+  AND s.matches_served < s.matches_suspended;
+
+-- A top-scorer may only appear publicly when the player's passport is public.
+CREATE OR REPLACE VIEW public.v_top_scorers AS
+SELECT
+  p.id AS player_id,
+  p.full_name,
+  p.position,
+  p.photo_url,
+  c.name AS club_name,
+  f.league_id,
+  sum(pms.goals) AS total_goals,
+  sum(pms.assists) AS total_assists,
+  count(pms.id) AS matches_played
+FROM public.player_match_stats AS pms
+JOIN public.players AS p ON p.id=pms.player_id
+LEFT JOIN public.clubs AS c ON c.id=p.club_id
+JOIN public.fixtures AS f ON f.id=pms.fixture_id
+JOIN public.match_results AS mr ON mr.fixture_id=f.id AND mr.is_official=true
+WHERE p.is_active=true
+  AND p.is_passport_public=true
+GROUP BY p.id,p.full_name,p.position,p.photo_url,c.name,f.league_id;
+
 CREATE OR REPLACE FUNCTION public.get_public_home_stats()
 RETURNS jsonb
 LANGUAGE sql
