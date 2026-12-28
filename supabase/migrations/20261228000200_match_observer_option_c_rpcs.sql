@@ -461,6 +461,30 @@ BEGIN
     )
   );
 
+  WITH participating_clubs AS (
+    SELECT f.home_club_id AS club_id
+    FROM public.fixtures AS f
+    WHERE f.league_id = p_league_id
+      AND f.season_id IS NOT DISTINCT FROM p_season_id
+    UNION
+    SELECT f.away_club_id AS club_id
+    FROM public.fixtures AS f
+    WHERE f.league_id = p_league_id
+      AND f.season_id IS NOT DISTINCT FROM p_season_id
+  )
+  INSERT INTO public.standings (
+    league_id,season_id,club_id,played,wins,draws,losses,
+    goals_for,goals_against,goal_difference,points,updated_at
+  )
+  SELECT p_league_id,p_season_id,pc.club_id,0,0,0,0,0,0,0,0,now()
+  FROM participating_clubs AS pc
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.standings AS s
+    WHERE s.league_id = p_league_id
+      AND s.season_id IS NOT DISTINCT FROM p_season_id
+      AND s.club_id = pc.club_id
+  );
+
   UPDATE public.standings AS s
   SET played = 0, wins = 0, draws = 0, losses = 0,
       goals_for = 0, goals_against = 0, goal_difference = 0, points = 0,
@@ -527,34 +551,6 @@ BEGIN
   WHERE s.league_id = p_league_id
     AND s.season_id IS NOT DISTINCT FROM p_season_id
     AND s.club_id = a.club_id;
-
-  WITH team_results AS (
-    SELECT f.home_club_id AS club_id
-    FROM public.fixtures AS f
-    JOIN public.match_results AS mr ON mr.fixture_id = f.id
-    WHERE f.league_id = p_league_id
-      AND f.season_id IS NOT DISTINCT FROM p_season_id
-      AND mr.is_official = true
-    UNION
-    SELECT f.away_club_id AS club_id
-    FROM public.fixtures AS f
-    JOIN public.match_results AS mr ON mr.fixture_id = f.id
-    WHERE f.league_id = p_league_id
-      AND f.season_id IS NOT DISTINCT FROM p_season_id
-      AND mr.is_official = true
-  )
-  INSERT INTO public.standings (
-    league_id,season_id,club_id,played,wins,draws,losses,
-    goals_for,goals_against,goal_difference,points,updated_at
-  )
-  SELECT p_league_id,p_season_id,tr.club_id,0,0,0,0,0,0,0,0,now()
-  FROM team_results AS tr
-  WHERE NOT EXISTS (
-    SELECT 1 FROM public.standings AS s
-    WHERE s.league_id = p_league_id
-      AND s.season_id IS NOT DISTINCT FROM p_season_id
-      AND s.club_id = tr.club_id
-  );
 
   GET DIAGNOSTICS v_rows = ROW_COUNT;
   RETURN v_rows;
@@ -1258,6 +1254,67 @@ EXECUTE FUNCTION public.trg_recalculate_official_standings();
 -- The old synchronous pipeline uses obsolete event enum values and mutates DNA/
 -- Passport from an incompatible legacy model. The event-ledger migration owns match
 -- outputs; a future, separately reviewed analytics pipeline may consume the ledger.
+CREATE OR REPLACE FUNCTION public.trg_guard_fixture_status_transition()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $function$
+BEGIN
+  IF NEW.status = 'in_progress'::public.fixture_status
+     AND OLD.status IS DISTINCT FROM NEW.status
+     AND NOT EXISTS (
+       SELECT 1 FROM public.match_events AS me
+       WHERE me.fixture_id = NEW.id
+         AND me.event_type = 'match_start'::public.match_event_type
+         AND me.is_cancelled = false
+     ) THEN
+    RAISE EXCEPTION 'Fixture cannot start without a committed match_start event'
+      USING ERRCODE = '23514';
+  END IF;
+
+  IF NEW.status = 'completed'::public.fixture_status
+     AND OLD.status IS DISTINCT FROM NEW.status
+     AND (
+       NOT EXISTS (
+         SELECT 1 FROM public.match_events AS me
+         WHERE me.fixture_id = NEW.id
+           AND me.event_type = 'match_end'::public.match_event_type
+           AND me.is_cancelled = false
+       )
+       OR NOT EXISTS (
+         SELECT 1 FROM public.match_results AS mr
+         WHERE mr.fixture_id = NEW.id
+           AND mr.is_official = false
+       )
+     ) THEN
+    RAISE EXCEPTION 'Fixture cannot complete without a match_end event and a derived provisional result'
+      USING ERRCODE = '23514';
+  END IF;
+
+  IF NEW.status = 'official'::public.fixture_status
+     AND OLD.status IS DISTINCT FROM NEW.status
+     AND NOT EXISTS (
+       SELECT 1 FROM public.match_results AS mr
+       WHERE mr.fixture_id = NEW.id
+         AND mr.is_official = true
+         AND mr.ratified_by IS NOT NULL
+         AND mr.ratified_at IS NOT NULL
+     ) THEN
+    RAISE EXCEPTION 'Fixture cannot be official without a ratified match result'
+      USING ERRCODE = '23514';
+  END IF;
+
+  RETURN NEW;
+END;
+$function$;
+
+DROP TRIGGER IF EXISTS trg_guard_fixture_status_transition ON public.fixtures;
+CREATE TRIGGER trg_guard_fixture_status_transition
+BEFORE UPDATE OF status ON public.fixtures
+FOR EACH ROW
+EXECUTE FUNCTION public.trg_guard_fixture_status_transition();
+
 CREATE OR REPLACE FUNCTION public.trg_fixture_completion_pipeline()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -1367,6 +1424,7 @@ REVOKE ALL ON FUNCTION public.trg_recalculate_official_standings() FROM PUBLIC,a
 REVOKE ALL ON FUNCTION public.trg_recalculate_player_match_stats() FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.trg_sync_match_event_derivatives() FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.trg_match_lineups_sync_derivatives() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.trg_guard_fixture_status_transition() FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON FUNCTION public.start_match(uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.start_match(uuid) TO authenticated;
