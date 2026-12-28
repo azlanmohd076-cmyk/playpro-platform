@@ -10,6 +10,7 @@ PR: #62
 - Owner + CEO sign-off for WO-08, WO-20, WO-35, WO-37, WO-38 and Phase 2C is recorded in `docs/memory/DECISIONS.md`, `docs/memory/BACKLOG.md`, `AGENTS.md`, and `docs/memory/BOUNDARIES.md`.
 - Four additive/transactional migrations are present in this branch.
 - Public UI data paths have been moved from anonymous direct base-table reads to minimised RPCs and an explicit six-view allowlist.
+- `public/match_observer_assign.html` provides a manager screen for assigning Home/Away observers and the start/end operator.
 - The production database has only been inspected with read-only catalog/data-count queries in this work session. **No migration/DDL/DML has been applied to production.**
 - A Supabase disposable development branch is not available yet. The branch service quoted US$0.01344/hour and requires a separate cost confirmation. No paid branch has been created.
 
