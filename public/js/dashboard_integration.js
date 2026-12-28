@@ -578,6 +578,11 @@ const ObserverDI = {
     if(!this.fixtureId||!this.ended)throw new Error('Laporan belum ditamatkan oleh operator.');
     const {data,error}=await SB.rpc('finalize_match',{p_fixture_id:this.fixtureId});
     if(error)throw error;return data||{ok:true};
+  },
+  async voidEvent(eventId,reason){
+    if(!this.fixtureId||!eventId)throw new Error('Event tidak sah.');
+    const {data,error}=await SB.rpc('void_match_event',{p_event_id:eventId,p_reason:reason});
+    if(error)throw error;return data||{ok:true};
   }
 };
 
