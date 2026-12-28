@@ -14,7 +14,7 @@
 </main><div class="modalwrap" id="modal"><div class="modal"><button class="btn" style="float:right" onclick="closeModal()">✕</button><div id="modalBody"></div></div></div>
 <script>
 'use strict';
-const SB=supabase.createClient('https://muirhenvjruvfxenoaxm.supabase.co','sb_publishable_exWFL10h8zcpyFyEdq7jAw_XoBl2RwZ');
+const SB=supabase.createClient('https://wxalcnpsbijxfmnzswxd.supabase.co','sb_publishable_RDvFQ6pDqHwWtbcP3z66RQ__2SzDr6S');
 let me,club,teams=[],venues=[];const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const typeName={professional:'Profesional',semi_professional:'Separuh Profesional',amateur:'Amatur',grassroots_academy:'Akademi Akar Umbi',educational_institution:'Institusi Pendidikan',government_agency:'Jabatan / Agensi Kerajaan',corporate:'Korporat',community:'Komuniti',womens_club:'Kelab Wanita',futsal:'Futsal',development:'Pembangunan',other:'Lain-lain'};
 function modal(h){$('modalBody').innerHTML=h;$('modal').style.display='grid'}function closeModal(){$('modal').style.display='none'}

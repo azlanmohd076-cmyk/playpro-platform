@@ -294,3 +294,35 @@ Yang **TIDAK** berubah: `DEC-001`…`DEC-038` (beku) · skop terkunci (`leagues`
 | 2026-09-10 (malam 6) | Addendum CTO daripada semakan Reviewer: 4 temuan **`[GIT]`** direkod di `PEER_REVIEW_2026-09-10.md` §9 — `DRIFT-013` (observer mungkin tak menyimpan + ✅ palsu) · `DRIFT-014` (penulis 404 itu menunjuk ke skema lain: 6 lajur tiada, `sequence`/`recorded_by`/`voided_*` ditinggalkan) · `DRIFT-015` (`savePlayerStats` upsert terus + `trg_fixture_status_pipeline` = dua arkitektur bersaing) · `DRIFT-016` (3 skrip 404 pada 6 halaman, termasuk `playpro_audit_fixes.js`). Diletak larangan `WO-29`: jangan "baiki 404" dengan menyalin fail. **Tiada keputusan beku diubah** |
 | 2026-09-10 (malam 5) | **Semakan bebas Reviewer (ChatGPT) diterima + disimpan** (`PEER_REVIEW_2026-09-10.md`). 3 angka `[DB]` kami **lapuk** (14→**20** fungsi, 57→**61** policy, 0→**4** migration) dan dibetulkan di `EVIDENCE.md`/`ENVIRONMENT.md`; `DEC-039 (PROPOSED)` ditambah. **Tiada keputusan beku diubah** |
 | 2026-09-10 (malam 4) | CEO jawab K1 → **`DEC-038`**: ASAS sah selagi akaun hidup; 12 bulan hanya LANJUT. 4 akibat direkod (`expires_at` null untuk ASAS · umur wajib dikira dari `date_of_birth` setiap perlawanan · kategori perlu simpan "tahap diwajibkan" · renewal LANJUT = rekod baharu, append). **Halangan semantik untuk fasa SKEMA = NOL.** R-04/R-07 kekal ditangguh seperti diarah |
+
+
+---
+
+## H. Addendum kelulusan Option C — 2026-12-28
+
+**DEC-041 — Option C: kelulusan Owner direkodkan.** Pada 2026-12-28, Owner secara jelas meluluskan Option C bagi WO-35: `match_events` menjadi ledger peristiwa tunggal; keputusan rasmi `match_results` diterbitkan daripada ledger melalui proses backend; `player_match_stats` ialah output derivasi; dan trigger keputusan rasmi mengemas kini `standings` secara automatik. Pembetulan/void event mesti menghasilkan derivasi semula yang boleh dijejak, bukan suntingan statistik klien.
+
+**Status selepas addendum I:** pada 2026-12-28 Owner+CEO menandatangani DEC-041 dan membuka gerbang WO-08, WO-20, WO-37, WO-38 serta Fasa 2C untuk pelaksanaan terkawal. Status kelulusan tidak bermakna artefak eksport, landasan ujian, migration atau ujian telah selesai; bukti pelaksanaannya tetap direkod berasingan.
+
+Tiada DDL production dibenarkan atau dilaksanakan oleh addendum ini.
+
+
+---
+
+## I. Owner + CEO sign-off — Fasa 3B, 2026-12-28
+
+**Kelulusan bertandatangan oleh Owner dan CEO PlayPro yang sama.** Pada 2026-12-28, Owner mengisytiharkan dirinya juga CEO rasmi projek dan memberi kelulusan penuh untuk membuka sekatan tadbir urus bagi pelaksanaan Fasa 3B, termasuk:
+
+- WO-35 / DEC-041: Option C diluluskan sepenuhnya — `match_events` ialah event ledger tunggal; `match_results` ialah keputusan rasmi terbitan ledger; `player_match_stats` ialah output terkira; standings dikira semula secara automatik dan boleh diaudit.
+- WO-08: eksport keadaan sebenar production dan pembentukan baseline diluluskan untuk dilaksanakan.
+- WO-20: landasan development/disposable testing diluluskan untuk diwujudkan dan digunakan.
+- WO-37: pengesahan model pegawai/peserta dan penggunaan jadual production yang sebenar diluluskan.
+- WO-38: audit serta pembetulan laluan official-result correction/de-ratification diluluskan.
+- Semua tujuh langkah Fasa 2C dibuka untuk pelaksanaan dan pengesahan.
+- Pengukuhan RLS, view dan fungsi berkeistimewaan dibenarkan melalui migration berperingkat dengan ujian regresi dan pelan pemulihan.
+
+**Supersession:** addendum ini mengatasi sebarang catatan terdahulu yang menyatakan CEO sign-off belum ada atau WO-08/WO-20/WO-37/WO-38/Fasa 2C masih dilarang. DEC-022 dan §7 BOUNDARIES kekal sebagai rekod sejarah bagi turutan asal; kebenaran Owner+CEO bertarikh 2026-12-28 menjadi arahan semasa untuk Fasa 3B. Tiada keputusan domain lain diubah secara tersirat.
+
+**Batas bukti:** kelulusan ini ialah kebenaran untuk execute, bukan dakwaan bahawa kerja sudah complete. WO-08 hanya ditutup selepas baseline sebenar dieksport dan direkonsiliasi; WO-20 hanya ditutup selepas landasan ujian tersedia; WO-37/38 hanya ditutup selepas model/trigger sebenar disahkan; DDL production hanya ditutup selepas migration diuji dan post-check lulus.
+
+**Prinsip keselamatan:** tiada seed atau data pelanggan ditambah untuk ujian; tidak memadam data sedia ada; perubahan schema bersifat additive/least-privilege jika boleh; migration mempunyai urutan dan prosedur rollback; akses awam dikekalkan hanya untuk read models yang diluluskan dan endpoint awam yang memulangkan medan minimum.

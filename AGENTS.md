@@ -98,3 +98,14 @@ Blueprint v1.3 BEKU  →  MASTER CONTEXT  →  [GATE: WO-08 eksport produksi + 0
 ## 7. UI shell yang sudah dikunci (jangan cadang lain)
 
 Header: `LIVE · CARI · MYTEAM · KEDAI` · Footer: `CARI · MYTEAM · INBOX · PASSPORT` · Tiada header kedua · Match Observer **bukan** navigasi global. Perubahan shell = work order, bukan "sambil-sambil".
+
+
+---
+
+## 8. Addendum Fasa 3B — Owner + CEO sign-off (2026-12-28)
+
+Arahan bertarikh 2026-12-28 daripada Owner yang turut menjadi CEO rasmi mengatasi larangan lama dalam §4–§5 setakat membuka WO-08, WO-20, WO-35, WO-37, WO-38 dan tujuh langkah Fasa 2C untuk pelaksanaan Fasa 3B. Ini supersession yang sah kepada catatan lama seperti "production migration remains unauthorized".
+
+Pelaksanaan tetap melalui PR dan migration berturutan, tidak push ke main, tiada force-push, tiada data contoh dalam production, dan wajib mempunyai ujian serta post-check. "Gate dibuka" tidak sama dengan "gate ditutup": tandakan WO selesai hanya selepas bukti eksport, development lane, semakan skema dan ujian disimpan.
+
+**Had kos:** development branch Supabase ditawarkan pada US$0.01344 sejam. Jangan create sebelum Owner meluluskan caj berulang yang dipaparkan; approval governance bukan persetujuan bil yang berasingan.

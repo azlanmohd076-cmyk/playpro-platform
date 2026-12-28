@@ -959,75 +959,6 @@ const ScoutRepo = {
 };
 
 const MatchRepo = {
-  async saveEvents(fixtureId, events) {
-    if (!events.length) return { ok: true };
-    const rows = events
-      .filter(e => e.playerId && e.type !== 'full_time_summary')
-      .map(e => ({
-        fixture_id: fixtureId,
-        event_type: e.type,
-        minute: Math.max(1, e.minute || 1),
-        added_time: e.addedTime || 0,
-        period: e.half || 1,
-        player_id: e.playerId || null,
-        secondary_player_id: e.playerOffId || null,
-        club_id: e.clubId,
-        home_score_at_event: e.homeScore ?? 0,
-        away_score_at_event: e.awayScore ?? 0,
-        is_cancelled: false,
-      }));
-    const { error } = await SB.from('match_events').insert(rows);
-    if (error) { console.error('[MatchRepo.saveEvents]', error.message); return { ok: false, error }; }
-    return { ok: true };
-  },
-
-  async savePlayerStats(fixtureId, statsMap, players) {
-    const rows = Object.entries(statsMap).map(([pid, s]) => {
-      const p = players.find(x => x.id === pid);
-      return {
-        fixture_id: fixtureId,
-        player_id: pid,
-        club_id: p?.clubId || null,
-        started: s.role === 'starter',
-        minutes_played: s.minutes ?? 90,
-        goals: s.goals ?? 0,
-        assists: s.assists ?? 0,
-        shots: s.shots ?? 0,
-        shots_on_target: s.sot ?? 0,
-        yellow_cards: s.yellows ?? 0,
-        red_cards: s.reds ?? 0,
-        saves: s.saves ?? 0,
-        passes_completed: s.passOk ?? 0,
-        passes_attempted: (s.passOk ?? 0) + (s.passFail ?? 0),
-        tackles_won: s.tacklesWon ?? 0,
-        tackles_attempted: (s.tacklesWon ?? 0) + (s.tacklesLost ?? 0),
-        interceptions: s.interceptions ?? 0,
-        match_rating: s.rating ?? null,
-        is_motm: s.motm ?? false,
-      };
-    });
-    const { error } = await SB.from('player_match_stats').upsert(rows, { onConflict: 'fixture_id,player_id' });
-    if (error) { console.error('[MatchRepo.savePlayerStats]', error.message); return { ok: false, error }; }
-    return { ok: true };
-  },
-
-  async completeFixture(fixtureId) {
-    const { error } = await SB
-      .from('fixtures')
-      .update({ status: 'completed', updated_at: new Date().toISOString() })
-      .eq('id', fixtureId);
-    if (error) { console.error('[MatchRepo.completeFixture]', error.message); return { ok: false, error }; }
-    return { ok: true };
-  },
-
-  async runPipeline(fixtureId, seasonId = null) {
-    const params = { p_fixture_id: fixtureId };
-    if (seasonId) params.p_season_id = seasonId;
-    const { data, error } = await SB.rpc('run_post_match_pipeline', params);
-    if (error) { console.error('[MatchRepo.runPipeline]', error.message); return { ok: false, error }; }
-    return { ok: true, result: _norm(data) };
-  },
-
   async getFixture(fixtureId) {
     const { data, error } = await SB
       .from('fixtures')
@@ -1047,14 +978,26 @@ const MatchRepo = {
     const { data, error } = await SB
       .from('match_lineups')
       .select(`
-        id, role, jersey_number, position_played, position_slot, lineup_order,
-        is_captain, is_vice_captain, formation,
+        id, fixture_id, club_id, player_id, role, jersey_number,
+        position_played, position_slot, lineup_order, is_captain,
+        is_vice_captain, formation, confirmed_by, confirmed_at,
         players(id, full_name, preferred_name, position)
       `)
       .eq('fixture_id', fixtureId)
       .eq('club_id', clubId)
       .order('lineup_order');
     if (error) return [];
+    return _norm(data ?? []);
+  },
+
+
+  async events(fixtureId) {
+    const { data, error } = await SB
+      .from('match_events')
+      .select('id,sequence,minute,added_time,period,event_type,player_id,secondary_player_id,club_id,home_score_at_event,away_score_at_event,is_cancelled,notes,created_at')
+      .eq('fixture_id', fixtureId)
+      .order('sequence', { ascending: true });
+    if (error) throw error;
     return _norm(data ?? []);
   },
 
@@ -1198,7 +1141,7 @@ const PublicRepo = {
     return _norm(data ?? []);
   },
   async topScorers(leagueId = null, limit = 10) {
-    let q = SB.from('v_top_scorers').select('*').order('goals', { ascending: false }).limit(limit);
+    let q = SB.from('v_top_scorers').select('*').order('total_goals', { ascending: false }).limit(limit);
     if (leagueId) q = q.eq('league_id', leagueId);
     const { data, error } = await q;
     if (error) { console.error('[PublicRepo.topScorers]', error.message); return []; }

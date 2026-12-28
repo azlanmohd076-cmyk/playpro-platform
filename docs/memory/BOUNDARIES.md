@@ -112,3 +112,12 @@ Production migration remains unauthorized.
 ⚠️ Nota CTO: dokumen yang mengandungi 7 langkah ini **belum masuk `main`** — ia tersangkut di branch tanpa PR (`BACKLOG.md` WO-15). AI yang hanya membaca `main` tidak akan menemuinya.
 
 P1 wajib yang direkod dalam dokumen yang sama (P1-4…P1-9), sebagai peringatan supaya tidak diulang: `unique(profile_id, capability)` **salah** untuk sejarah revoke→regrant (perlu active-row uniqueness / status) · `match_events.sequence` **dibekalkan klien** (race-prone; agihan mesti berlaku di pelayan) · lebih dari satu selang playing-time aktif boleh wujud untuk pemain yang sama · `MATCH_START`/`MATCH_END` tiada unik · `competition_player_registrations` perlu laluan autoriti backend + semakan kelayakan · `verification_cases` (KYC) **mesti kekal di luar** public view pemain/kelab.
+
+
+---
+
+## 8. Addendum Owner + CEO — override gate Fasa 3B (2026-12-28)
+
+Owner yang juga CEO mengesahkan WO-08, WO-20, WO-35, WO-37, WO-38 dan Fasa 2C dibuka untuk execute. Ini mengatasi ayat historikal §7 "Production migration remains unauthorized" dan larangan umum DDL sebelum gerbang selesai. Status tujuh langkah ialah **authorized to execute**, bukan automatik "completed".
+
+Keperluan semasa: export/baseline yang boleh direproduksi; development database sebenar untuk migration rehearsal; review terhadap objek live dan fungsi correction; SQL migration berurutan, reversible/transaction-safe; least-privilege grants; test role matrix; post-migration advisors. Jangan sentuh data perlawanan sedia ada melainkan transformasi telah direkonsiliasi dan diluluskan.

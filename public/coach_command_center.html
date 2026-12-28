@@ -249,8 +249,8 @@
      PLAYPRO_SUPABASE_URL  = Project URL  (e.g. https://abcxyz.supabase.co)
      PLAYPRO_SUPABASE_ANON_KEY = anon/public key (starts with eyJ...)
   ──────────────────────────────────────────────────────────────── */
-  window.PLAYPRO_SUPABASE_URL      = 'https://muirhenvjruvfxenoaxm.supabase.co';
-  window.PLAYPRO_SUPABASE_ANON_KEY = 'sb_publishable_exWFL10h8zcpyFyEdq7jAw_XoBl2RwZ';
+  window.PLAYPRO_SUPABASE_URL      = 'https://wxalcnpsbijxfmnzswxd.supabase.co';
+  window.PLAYPRO_SUPABASE_ANON_KEY = 'sb_publishable_RDvFQ6pDqHwWtbcP3z66RQ__2SzDr6S';
 </script>
 <script src="/js/supabase.js"></script>
 <script src="/js/repositories.js"></script>
@@ -258,8 +258,8 @@
 <script src="/js/playpro_audit_fixes.js"></script>
 <script>
 document.addEventListener("DOMContentLoaded", async () => {
-  await DI.boot("coach");
-  initDashboard();
+  const ready = await DI.boot("coach");
+  if (ready) initDashboard();
 });
 
 function initDashboard() {

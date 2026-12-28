@@ -496,22 +496,18 @@ async function t03_client(url, key) {
 
 /* ── T04: Anon Key ── */
 async function t04_anonkey(key) {
-  running(4,'Validating Anon Key...');
+  running(4,'Validating Supabase public key...');
   await tick();
-  if (!key || !key.startsWith('eyJ') || key.split('.').length !== 3) {
-    fail(4,'❌ Key Format','Bukan JWT yang sah (mesti bermula eyJ, 3 segments)');
-    return false;
+  if(!key||(!key.startsWith('sb_publishable_')&&(!key.startsWith('eyJ')||key.split('.').length!==3))){
+    fail(4,'❌ Key Format','Kunci public Supabase tidak dikenali');return false;
   }
-  try {
-    const { error, status } = await _sb.from('players').select('id',{head:true}).limit(1);
-    if (status === 401) { fail(4,'❌ 401 Rejected','Key ditolak oleh Supabase — semak semula'); return false; }
-    if (error?.code === 'PGRST301') { fail(4,'❌ JWT Error',error.message); return false; }
-    pass(4,'✅ Key Accepted',`HTTP ${status} — key dikenali`);
+  try{
+    const {data,error}=await _sb.rpc('get_public_home_stats');
+    if(error)throw error;
+    if(!data||typeof data.activeLeagues!=='number')throw new Error('Public read RPC tidak memulangkan statistik.');
+    pass(4,'✅ Public Key Accepted','RPC bacaan awam berjaya — '+data.activeLeagues+' liga aktif.');
     return true;
-  } catch(e) {
-    fail(4,'❌ Network Error',e.message);
-    return false;
-  }
+  }catch(e){fail(4,'❌ Public RPC Failed',e.message);return false;}
 }
 
 /* ── T05: Migration Completeness (full DB readiness query) ── */
@@ -860,25 +856,25 @@ async function t15_auth() {
 
 /* ── T16: Profiles table ── */
 async function t16_profiles() {
-  running(16,'Checking profiles table RLS...');
+  running(16,'Checking safe public profile view...');
   await tick();
-  const {data, error, status} = await _sb.from('profiles').select('id',{head:true}).limit(1);
-  const missing = error?.code==='42P01'||error?.message?.includes('does not exist');
-  if (missing) { fail(16,'❌ profiles Missing','Table does not exist — run phase1'); return; }
-  // profiles should return empty for anon (RLS policy returns 0 rows for others)
-  pass(16,'✅ profiles OK',`HTTP ${status} — RLS active, anon sees 0 rows (correct)`);
+  const {data,error,status}=await _sb.from('v_profiles_public').select('id,full_name').limit(1);
+  if(error){fail(16,'❌ Public profile view failed',error.message);return;}
+  pass(16,'✅ Safe Profile View OK',`HTTP ${status} — minimum public profile fields available`);
 }
 
 /* ── T17: Public read test ── */
 async function t17_publicread() {
-  running(17,'Testing anon public read on players...');
+  running(17,'Testing public RPC and restricted base tables...');
   await tick();
-  const {data, error, status, count} = await _sb.from('players').select('id,full_name',{count:'exact'}).limit(3);
-  if (error?.code==='42P01') { fail(17,'❌ players Missing','Table does not exist'); return; }
-  if (status===401||status===403) { warn(17,'⚠️ players Blocked','Anon cannot read players — check RLS SELECT policy'); return; }
-  if (error) { warn(17,'⚠️ Query Error',error.message); return; }
-  const rows = data?.length ?? 0;
-  pass(17,'✅ Public Read OK',`Anon can read players — ${count ?? rows} total rows visible`);
+  const [{data:publicData,error:publicError},{error:baseError}] = await Promise.all([
+    _sb.rpc('get_public_platform_data'),
+    _sb.from('players').select('id').limit(1)
+  ]);
+  if(publicError){fail(17,'❌ Public Data RPC Failed',publicError.message);return;}
+  if(!publicData||!Array.isArray(publicData.players)){fail(17,'❌ Public Data Shape','Public read model does not contain a players array');return;}
+  if(!baseError){fail(17,'❌ Player Table Exposed','Anon can still select directly from public.players');return;}
+  pass(17,'✅ Public Read Model Secure',`Public players: ${publicData.players.length}; direct table select blocked`);
 }
 
 /* ── T18: Realtime ── */
@@ -917,20 +913,19 @@ async function t18_realtime() {
 
 /* ── T19: Latency ── */
 async function t19_latency() {
-  running(19,'Measuring query latency (5 samples)...');
+  running(19,'Measuring public RPC latency...');
   await tick();
-  const times = [];
-  for (let i=0;i<5;i++) {
-    const t0=Date.now();
-    await _sb.from('players').select('id',{head:true}).limit(1);
-    times.push(Date.now()-t0);
+  const times=[];
+  for(let i=0;i<5;i++){
+    const start=Date.now();
+    await _sb.rpc('get_public_home_stats');
+    times.push(Date.now()-start);
   }
-  const p50 = times.sort((a,b)=>a-b)[2];
-  const avg  = Math.round(times.reduce((a,b)=>a+b)/times.length);
-  log(`T19 — latency samples: ${times.join('ms, ')}ms`,'i');
-  if (p50 < 300) pass(19,'✅ Latency Good',`p50: ${p50}ms | avg: ${avg}ms`);
-  else if (p50 < 800) warn(19,'⚠️ Latency Moderate',`p50: ${p50}ms | avg: ${avg}ms — acceptable`);
-  else warn(19,'⚠️ Latency High',`p50: ${p50}ms — may affect dashboard load speed`);
+  const sorted=times.sort((a,b)=>a-b),p50=sorted[2],avg=Math.round(times.reduce((a,b)=>a+b,0)/times.length);
+  log(`T19 — public RPC latency: ${times.join('ms, ')}ms`,'i');
+  if(p50<300)pass(19,'✅ Latency Good',`p50: ${p50}ms | avg: ${avg}ms`);
+  else if(p50<800)warn(19,'⚠️ Latency Moderate',`p50: ${p50}ms | avg: ${avg}ms`);
+  else warn(19,'⚠️ Latency High',`p50: ${p50}ms`);
 }
 
 /* ── T20: Error handling ── */

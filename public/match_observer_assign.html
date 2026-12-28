@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlayPro — Pelantikan Match Observer</title>
+<style>
+:root{font-family:Inter,system-ui,Arial,sans-serif;color:#0f172a;background:#f1f5f9}
+*{box-sizing:border-box}body{margin:0;padding:24px}
+main{max-width:680px;margin:24px auto;background:#fff;border:1px solid #e2e8f0;border-radius:18px;overflow:hidden;box-shadow:0 12px 38px rgba(15,23,42,.08)}
+header{padding:24px;background:linear-gradient(135deg,#0a2e16,#1a5c32);color:#fff}
+h1{font-size:22px;margin:0}.subtitle{font-size:13px;opacity:.8;margin-top:6px}
+section{padding:24px}.field{margin-bottom:16px}label{display:block;font-size:12px;font-weight:800;margin-bottom:6px;color:#334155}
+input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;font:inherit;color:#0f172a}
+button{width:100%;padding:13px 16px;border:0;border-radius:10px;background:#16733a;color:#fff;font-weight:800;font:inherit;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+.hint{font-size:12px;color:#64748b;line-height:1.5;margin-top:6px}
+.status{display:none;padding:12px;border-radius:10px;margin-bottom:16px;font-size:13px;white-space:pre-wrap}
+.status.error{display:block;background:#fef2f2;color:#991b1b}
+.status.success{display:block;background:#ecfdf5;color:#166534}
+.hidden{display:none!important}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+<main>
+<header><h1>⚽ Pelantikan Match Observer</h1><div class="subtitle">Dua pemerhati pasukan · seorang operator mula/tamat · satu ledger perlawanan</div></header>
+<section>
+<div id="status" class="status" role="status"></div>
+<div id="auth-hint" class="hint">Menyemak sesi PlayPro…</div>
+<form id="assignment-form">
+<div class="field">
+<label for="fixture-id">Fixture ID</label>
+<input id="fixture-id" required placeholder="UUID fixture" autocomplete="off">
+<div class="hint">Buka halaman ini daripada pautan pengurusan fixture atau masukkan UUID fixture yang telah dijadualkan.</div>
+</div>
+<div class="field">
+<label for="home-observer">Pemerhati Home</label>
+<select id="home-observer" required><option value="">Memuatkan profil…</option></select>
+</div>
+<div class="field">
+<label for="away-observer">Pemerhati Away</label>
+<select id="away-observer" required><option value="">Memuatkan profil…</option></select>
+</div>
+<div class="field">
+<label for="operator">Operator mula dan tamat</label>
+<select id="operator" required>
+<option value="home">Pemerhati Home</option>
+<option value="away">Pemerhati Away</option>
+</select>
+<div class="hint">Hanya seorang operator boleh memanggil start_match/end_match. Kedua-dua pemerhati masih merekod event mengikut skop pasukan masing-masing.</div>
+</div>
+<button id="submit" type="submit" disabled>Assign Dua Pemerhati</button>
+</form>
+<div id="next" class="hidden" style="margin-top:16px">
+<a id="observer-link" href="#" style="display:block;text-align:center;padding:12px;border-radius:10px;background:#eff6ff;color:#1d4ed8;font-weight:800;text-decoration:none">Buka Match Observer →</a>
+</div>
+</section>
+</main>
+<script>
+window.PLAYPRO_SUPABASE_URL='https://wxalcnpsbijxfmnzswxd.supabase.co';
+window.PLAYPRO_SUPABASE_ANON_KEY='sb_publishable_RDvFQ6pDqHwWtbcP3z66RQ__2SzDr6S';
+</script>
+<script src="/js/supabase.js"></script>
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  const status=$('status');
+  const form=$('assignment-form');
+  const submit=$('submit');
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const params=new URLSearchParams(location.search);
+  const initialFixture=params.get('fixture');
+  if(initialFixture)$('fixture-id').value=initialFixture;
+
+  function message(text,type){
+    status.className='status '+type;
+    status.textContent=text;
+  }
+  function addProfiles(select,profiles){
+    select.replaceChildren(new Option('Pilih pemerhati…',''));
+    profiles.forEach(profile=>{
+      const label=(profile.full_name||'Profil')+' · '+(profile.role||'member');
+      select.add(new Option(label,profile.id));
+    });
+  }
+  async function init(){
+    try{
+      if(!window.SB)throw new Error('Supabase client tidak tersedia.');
+      const {data:{session},error:sessionError}=await window.SB.auth.getSession();
+      if(sessionError)throw sessionError;
+      if(!session){
+        $('auth-hint').textContent='Sila log masuk ke PlayPro pada domain ini sebelum melantik pegawai.';
+        throw new Error('Sesi pengguna tidak ditemui. Log masuk dahulu, kemudian buka semula halaman ini.');
+      }
+      $('auth-hint').textContent='Sesi aktif. Hak pelantikan akan disahkan oleh database.';
+      const {data:profiles,error}=await window.SB.from('v_profiles_public')
+        .select('id,full_name,role,is_active')
+        .eq('is_active',true)
+        .order('full_name',{ascending:true})
+        .limit(250);
+      if(error)throw error;
+      const choices=(profiles||[]).filter(p=>p.role!=='referee');
+      addProfiles($('home-observer'),choices);
+      addProfiles($('away-observer'),choices);
+      submit.disabled=false;
+    }catch(error){
+      $('auth-hint').textContent=error.message||'Pemeriksaan sesi gagal.';
+      submit.disabled=true;
+    }
+  }
+  form.addEventListener('submit',async function(event){
+    event.preventDefault();
+    const fixtureId=$('fixture-id').value.trim();
+    const home=$('home-observer').value;
+    const away=$('away-observer').value;
+    const operator=$('operator').value==='home'?home:away;
+    if(!uuid.test(fixtureId)){message('Fixture ID bukan UUID yang sah.','error');return;}
+    if(!home||!away||home===away){message('Pilih dua profil pemerhati yang berbeza.','error');return;}
+    submit.disabled=true;
+    message('Menyimpan pelantikan…','success');
+    try{
+      const {data,error}=await window.SB.rpc('assign_match_observers',{
+        p_fixture_id:fixtureId,
+        p_home_observer_id:home,
+        p_away_observer_id:away,
+        p_start_operator_id:operator
+      });
+      if(error)throw error;
+      if(!data?.ok)throw new Error('Database tidak mengesahkan pelantikan.');
+      message('Pelantikan berjaya direkodkan. Seorang pemerhati dilantik sebagai operator mula/tamat.','success');
+      $('observer-link').href='/match_observer.html?fixture='+encodeURIComponent(fixtureId);
+      $('next').classList.remove('hidden');
+    }catch(error){
+      console.error('[PlayPro] Observer assignment failed:',error);
+      message('Pelantikan ditolak: '+(error.message||'Sila semak hak akses dan fixture.'),'error');
+    }finally{submit.disabled=false;}
+  });
+  init();
+})();
+</script>
+</body>
+</html>
