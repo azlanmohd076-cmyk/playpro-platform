@@ -24,6 +24,7 @@ Apply only to a disposable development branch first, after restoring a current p
 
 2. `20261228000200_match_observer_option_c_rpcs.sql`
    - Adds the event-only writer and derived stats/result/standings functions.
+   - Adds `assign_match_observers()` so a league manager appoints one Home observer, one Away observer, and one start/end operator.
    - Creates sequence, derivative, status-transition and lineup recalculation triggers.
    - Restricts direct writes to the event ledger and derived tables.
    - Requires two distinct team-side observers (one start/end operator), a main referee and two distinct assistant referees, with confirmed starting/substitute lineups.
@@ -52,7 +53,7 @@ Each migration uses a transaction. If a migration fails before COMMIT, PostgreSQ
    - assigned away observer: can record only away-side events.
    - start/end operator: may call start/end only for their assignment.
    - appointed main referee: may finalize and request an official-result correction.
-   - league admin/developer: may assign observers and administer fixtures.
+   - league admin/developer: may assign observers and administer fixtures through `assign_match_observers()`.
 5. Match lifecycle: confirm lineup, start, record goal/assist/card/substitution, resume, end, main-referee approval, standings update, event correction, re-end, re-ratification, and standings recalculation.
 6. Negative cases: duplicate observer scope, duplicate start operator, same profile covering three referee roles, unconfirmed lineup, player from wrong club, event after end, void without reason, correction of an unapproved result, and correction without a main-referee/admin identity.
 7. Verify public UI: count cards, deduplicated league picker, guest player profile, public top scorers, public standings/fixtures, and the six approved views.
