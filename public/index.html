@@ -3586,19 +3586,17 @@ async function loadProfile(){
   };
   Object.values(el).forEach(function(e){if(e)e.style.display='none';});
   if(!_u){if(el.guest)el.guest.style.display='block';loadLB();return;}
-  
+
   if(el.main) el.main.style.display='block';
   if(el.loading) el.loading.style.display='block';
-  
+
   let p = null;
   try{
-    var {data:dbPlayer, error} = await window.SB.from('players')
-      .select('id,profile_id,full_name,preferred_name,nickname,pitch_nickname,position,jersey_number,preferred_jersey_no,height_cm,weight_kg,preferred_foot,dominant_foot,biography,passport_number,passport_frame,kyc_status,dna_technical,dna_physical,dna_mental,dna_tactical,dna_overall,dna_band,passport_score,date_of_birth,is_demo,demo_level,best_position,secondary_position,nationality,phone,city,is_free_agent,clubs(name)')
-      .eq('profile_id',_u.id)
-      .maybeSingle();
-    if(dbPlayer) p = dbPlayer;
+    const {data:profileResult,error} = await window.SB.rpc('get_my_player_home_profile');
+    if(error) throw error;
+    if(profileResult?.ok && profileResult.player) p = profileResult.player;
   }catch(e){
-    console.warn('Supabase DB loadProfile error, using persistent Auto-Heal:', e.message);
+    console.error('[PlayPro] Owner profile RPC failed:',e.message);
   }
 
   if(!p){
@@ -3615,11 +3613,11 @@ async function loadProfile(){
 
   window._obJustCompleted=false;
   _pd=p; window._pd=p;
-  
+
   if(el.loading) el.loading.style.display='none';
-  if(el.norec)   el.norec.style.display='none';
-  if(el.data)    el.data.style.display='block';
-  
+  if(el.norec) el.norec.style.display='none';
+  if(el.data) el.data.style.display='block';
+
   renderPP2Header(p);
   await loadAttr2(p.id);
   renderDNA2Scorecard(p);
@@ -5263,66 +5261,21 @@ async function obSkip(){
 async function saveOnboardingStep1(){
   if(!_u) return;
   var name=_u.user_metadata?.full_name||'Pemain Baru';
-  var role=_u.user_metadata?.role||'player';
   var phone=_u.user_metadata?.phone||null;
-  var fp=_obDOB?generateFPNo(_obDOB,_obStateCode,name):null;
-
-  // Step 1: Guarantee profiles row (FK requirement)
-  // P0 REPAIR: client must not write profiles.role (42501 guard) and
-  // must not omit the NOT NULL email column. RPC handles both.
-  try{
-    var{error:profErr1}=await window.SB.rpc('ensure_profile_after_signup',{p_full_name:name,p_phone:phone});
-    if(profErr1) console.error('[PlayPro] ensure_profile failed:',profErr1.message);
-  }catch(e){console.error('[PlayPro] ensure_profile threw:',e&&e.message);}
-
-  // Step 2: Insert players
-  var payload={
-    profile_id:_u.id,
-    full_name:name,
-    preferred_name:name,
-    is_active:true,
-    is_passport_public:true,
-    kyc_status:'unverified',
-    passport_frame:'unverified',
-  };
-  if(_obDocType!=='passport'&&_obDocNo) payload.ic_number=_obDocNo;
-  if(_obDOB) payload.date_of_birth=_obDOB;
-  if(fp) payload.passport_number=fp;
-
-  try{
-    var{error:insErr}=await window.SB.from('players').insert(payload);
-    if(insErr){
-      var{error:updErr}=await window.SB.from('players')
-        .update(payload).eq('profile_id',_u.id);
-      if(updErr) console.warn('players update:',updErr.message);
-    }
-  }catch(e){console.warn('players insert:',e.message);}
+  // Ensure the private profile row. Player creation is performed atomically
+  // by register_my_player() only when the complete onboarding form is submitted.
+  const {error}=await window.SB.rpc('ensure_profile_after_signup',{
+    p_full_name:name,
+    p_phone:phone
+  });
+  if(error) throw error;
 }
 
 async function saveOnboardingStep2(){
-  if(!_u) return;
-  var pos=document.getElementById('ob-position')?.value||null;
-  var foot=document.getElementById('ob-foot')?.value||null;
-  var jersey=document.getElementById('ob-jersey')?.value||null;
-  var height=document.getElementById('ob-height')?.value||null;
-  var weight=document.getElementById('ob-weight')?.value||null;
-  var nick=document.getElementById('ob-nickname')?.value?.trim()||null;
-  var guardianPhone=document.getElementById('ob-guardian-phone')?.value?.trim()||null;
-  var city=document.getElementById('ob-city')?.value?.trim()||null;
-  var update={};
-  if(pos){update.position=pos;update.best_position=pos.toUpperCase();}
-  if(foot) update.dominant_foot=foot;
-  if(jersey) update.preferred_jersey_no=parseInt(jersey);
-  if(height) update.height_cm=parseInt(height);
-  if(weight) update.weight_kg=parseInt(weight);
-  if(nick) update.pitch_nickname=nick;
-  if(guardianPhone) update.guardian_phone=guardianPhone;
-  if(city) update.city=city;
-  update.is_free_agent=Boolean(document.getElementById('ob-free-agent')?.checked);
-  if(Object.keys(update).length===0) return;
-  try{
-    await window.SB.from('players').update(update).eq('profile_id',_u.id);
-  }catch(e){console.warn('step2:',e.message);}
+  // Step 2 values remain in the onboarding form and are persisted together
+  // through register_my_player() when the user presses the final submit button.
+  // No direct table write is performed from the browser.
+  return;
 }
 
 
@@ -5585,8 +5538,18 @@ async function saveEditProfile(){
       update.photo_url = _tempCustomPhotoBase64;
     }
 
-    if(activePlayer.id && activePlayer.id.length === 36){
-      var playerResult = await window.SB.from('players').update(update).eq('id',activePlayer.id).select().maybeSingle();
+    const playerPatch={};
+    if(nick!==null){playerPatch.nickname=nick;playerPatch.preferred_name=activePlayer.full_name||nick;}
+    if(fullPhone!==null) playerPatch.phone=fullPhone;
+    if(pos) playerPatch.position=pos;
+    if(foot) playerPatch.preferred_foot=foot;
+    if(jersey) playerPatch.jersey_number=parseInt(jersey,10);
+    if(height) playerPatch.height_cm=parseInt(height,10);
+    if(weight) playerPatch.weight_kg=parseInt(weight,10);
+    if(pitchNickname) playerPatch.nickname=pitchNickname;
+    if(_tempCustomPhotoBase64) playerPatch.photo_url=_tempCustomPhotoBase64;
+    if(Object.keys(playerPatch).length){
+      const playerResult=await window.SB.rpc('update_my_player_profile',{p_payload:playerPatch});
       if(playerResult.error) throw playerResult.error;
     }
 
