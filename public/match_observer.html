@@ -1268,7 +1268,7 @@ async function startMatch_wrapped() {
     const awayFormation=link.awayLineup.find(p=>p.formation)?.formation;
     if(homeFormation)document.getElementById('s-home-formation').value=homeFormation;
     if(awayFormation)document.getElementById('s-away-formation').value=awayFormation;
-    const started=await DI.ObserverDI.start();M.startEventId=started.event_id||null;
+    const started=await window.ObserverDI.start();M.startEventId=started.event_id||null;
     document.getElementById('tab-bar').style.display='flex';
     if(!startMatch())throw new Error('UI tidak dapat memulakan perlawanan.');
     toast('Fixture dan lineup dimuatkan. Event kini disimpan terus ke backend.');
