@@ -121,13 +121,31 @@ BEGIN
     RAISE EXCEPTION 'Fixture not found' USING ERRCODE = '02000';
   END IF;
 
-  SELECT GREATEST(COALESCE(MAX(me.minute), 90), 1)
-  INTO v_end_minute
-  FROM public.match_events AS me
-  WHERE me.fixture_id = p_fixture_id
-    AND me.is_cancelled = false
-    AND me.event_type <> 'match_start'::public.match_event_type
-    AND me.event_type <> 'match_end'::public.match_event_type;
+  SELECT CASE
+    WHEN EXISTS (
+      SELECT 1 FROM public.match_events AS ended
+      WHERE ended.fixture_id = p_fixture_id
+        AND ended.event_type = 'match_end'::public.match_event_type
+        AND ended.is_cancelled = false
+    ) THEN COALESCE((
+      SELECT MAX(ended.minute)::integer
+      FROM public.match_events AS ended
+      WHERE ended.fixture_id = p_fixture_id
+        AND ended.event_type = 'match_end'::public.match_event_type
+        AND ended.is_cancelled = false
+    ),0)
+    ELSE COALESCE((
+      SELECT MAX(e.minute)::integer
+      FROM public.match_events AS e
+      WHERE e.fixture_id = p_fixture_id
+        AND e.is_cancelled = false
+        AND e.event_type NOT IN (
+          'match_start'::public.match_event_type,
+          'match_end'::public.match_event_type
+        )
+    ),0)
+  END
+  INTO v_end_minute;
 
   SELECT
     COUNT(*) FILTER (
@@ -942,6 +960,22 @@ BEGIN
     AND me.event_type <> 'match_start'::public.match_event_type
     AND me.event_type <> 'match_end'::public.match_event_type;
 
+  SELECT
+    COUNT(*) FILTER (
+      WHERE (me.event_type IN ('goal'::public.match_event_type,'penalty_scored'::public.match_event_type)
+             AND me.club_id = v_fixture.home_club_id)
+         OR (me.event_type = 'own_goal'::public.match_event_type AND me.club_id = v_fixture.away_club_id)
+    )::integer,
+    COUNT(*) FILTER (
+      WHERE (me.event_type IN ('goal'::public.match_event_type,'penalty_scored'::public.match_event_type)
+             AND me.club_id = v_fixture.away_club_id)
+         OR (me.event_type = 'own_goal'::public.match_event_type AND me.club_id = v_fixture.home_club_id)
+    )::integer
+  INTO v_home_score,v_away_score
+  FROM public.match_events AS me
+  WHERE me.fixture_id = p_fixture_id
+    AND me.is_cancelled = false;
+
   INSERT INTO public.match_events (
     fixture_id,minute,added_time,period,event_type,club_id,
     home_score_at_event,away_score_at_event,entered_by,notes
@@ -949,7 +983,7 @@ BEGIN
   VALUES (
     p_fixture_id,v_minute,0,GREATEST(1,LEAST(5,COALESCE(p_period,2))),
     'match_end'::public.match_event_type,v_fixture.home_club_id,
-    0,0,v_uid,'Match ended by the appointed start operator'
+    v_home_score,v_away_score,v_uid,'Match ended by the appointed start operator'
   )
   RETURNING id INTO v_event_id;
 
@@ -1009,16 +1043,6 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  IF v_fixture.status <> 'completed'::public.fixture_status
-     OR NOT EXISTS (
-       SELECT 1 FROM public.match_events AS me
-       WHERE me.fixture_id = p_fixture_id
-         AND me.event_type = 'match_end'::public.match_event_type
-         AND me.is_cancelled = false
-     ) THEN
-    RAISE EXCEPTION 'Match Report must be ended and generated before referee approval';
-  END IF;
-
   SELECT * INTO v_result
   FROM public.match_results AS mr
   WHERE mr.fixture_id = p_fixture_id
@@ -1031,6 +1055,16 @@ BEGIN
   IF v_result.is_official THEN
     RETURN jsonb_build_object('ok',true,'fixture_id',p_fixture_id,'already_official',true,
       'home_goals',v_result.home_goals,'away_goals',v_result.away_goals);
+  END IF;
+
+  IF v_fixture.status <> 'completed'::public.fixture_status
+     OR NOT EXISTS (
+       SELECT 1 FROM public.match_events AS me
+       WHERE me.fixture_id = p_fixture_id
+         AND me.event_type = 'match_end'::public.match_event_type
+         AND me.is_cancelled = false
+     ) THEN
+    RAISE EXCEPTION 'Match Report must be ended and generated before referee approval';
   END IF;
 
   UPDATE public.match_results
@@ -1132,6 +1166,43 @@ BEGIN
   RETURN jsonb_build_object('ok',true,'event_id',p_event_id,'cancelled',true);
 END;
 $function$;
+
+CREATE OR REPLACE FUNCTION public.trg_match_lineups_sync_derivatives()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_fixture_id uuid;
+  v_status public.fixture_status;
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    v_fixture_id := OLD.fixture_id;
+  ELSE
+    v_fixture_id := NEW.fixture_id;
+  END IF;
+
+  SELECT f.status INTO v_status
+  FROM public.fixtures AS f
+  WHERE f.id = v_fixture_id;
+
+  IF v_status IS NOT NULL AND v_status <> 'official'::public.fixture_status THEN
+    PERFORM public.recalculate_match_player_stats(v_fixture_id);
+  END IF;
+
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
+DROP TRIGGER IF EXISTS trg_match_lineups_sync_derivatives ON public.match_lineups;
+CREATE TRIGGER trg_match_lineups_sync_derivatives
+AFTER INSERT OR UPDATE OR DELETE ON public.match_lineups
+FOR EACH ROW
+EXECUTE FUNCTION public.trg_match_lineups_sync_derivatives();
 
 CREATE OR REPLACE FUNCTION public.trg_sync_match_event_derivatives()
 RETURNS trigger
@@ -1295,6 +1366,7 @@ REVOKE ALL ON FUNCTION public.recalculate_match_standings(uuid,uuid) FROM PUBLIC
 REVOKE ALL ON FUNCTION public.trg_recalculate_official_standings() FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.trg_recalculate_player_match_stats() FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.trg_sync_match_event_derivatives() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.trg_match_lineups_sync_derivatives() FROM PUBLIC,anon,authenticated;
 
 REVOKE ALL ON FUNCTION public.start_match(uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.start_match(uuid) TO authenticated;
