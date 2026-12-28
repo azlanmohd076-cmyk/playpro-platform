@@ -520,27 +520,67 @@ const PublicDI = {
    Replaces simulateDBWrite() with real pipeline call
 ═══════════════════════════════════════════════════════════ */
 const ObserverDI = {
-  fixtureId: null,
-  fixture: null,
-
-  // Read-only fixture lookup. No direct table writes are performed here.
-  async setFixture(fixtureId) {
-    this.fixtureId = fixtureId || null;
-    this.fixture = null;
-    if (!this.fixtureId) return null;
-    this.fixture = await MatchRepo.getFixture(this.fixtureId);
-    return this.fixture;
-  },
-
-  async finalise() {
+  fixtureId:null, fixture:null, homeLineup:[], awayLineup:[], started:false, ended:false,
+  async setFixture(fixtureId){
+    this.fixtureId=fixtureId||null;this.fixture=null;this.homeLineup=[];this.awayLineup=[];this.started=false;this.ended=false;
+    if(!this.fixtureId)return null;
+    const fixture=await MatchRepo.getFixture(this.fixtureId);
+    if(!fixture)return null;
+    if(!fixture.homeClub?.id||!fixture.awayClub?.id)throw new Error('Kedua-dua pasukan fixture belum dipadankan.');
+    const [homeLineup,awayLineup]=await Promise.all([
+      MatchRepo.lineup(this.fixtureId,fixture.homeClub.id),
+      MatchRepo.lineup(this.fixtureId,fixture.awayClub.id)
+    ]);
+    this.fixture=fixture;this.homeLineup=homeLineup||[];this.awayLineup=awayLineup||[];
     return {
-      ok: false,
-      reason: 'observer_backend_unavailable',
-      message: 'Perlawanan disimpan pada peranti sahaja. Laluan simpanan backend belum tersedia untuk database ini.'
+      fixture,homeLineup:this.homeLineup,awayLineup:this.awayLineup,
+      players:[
+        ...this.homeLineup.map(row=>this._mapLineupPlayer(row,'home')),
+        ...this.awayLineup.map(row=>this._mapLineupPlayer(row,'away'))
+      ].filter(Boolean)
     };
   },
+  _mapLineupPlayer(row,team){
+    const player=row.players||row.player||{};
+    if(!row.playerId||!player.id)return null;
+    const role=row.role==='starter'?'starter':row.role==='substitute'?'sub':'not_selected';
+    return {id:player.id,name:player.preferredName||player.fullName||'Pemain',
+      num:row.jerseyNumber??'—',team,pos:row.positionPlayed||player.position||'',
+      role,active:role==='starter'||role==='sub',clubId:row.clubId};
+  },
+  async start(){
+    if(!this.fixtureId)throw new Error('Fixture belum dipilih.');
+    const {data,error}=await SB.rpc('start_match',{p_fixture_id:this.fixtureId});
+    if(error)throw error;this.started=true;return data||{ok:true};
+  },
+  async record(ev){
+    if(!this.fixtureId||!this.started||this.ended)throw new Error('Perlawanan belum bermula atau sudah tamat.');
+    const player=(window.M?.players||[]).find(p=>p.id===ev.playerId);
+    if(!player)throw new Error('Pemain tidak ditemui dalam lineup rasmi.');
+    const eventType=ev.type==='keeper_save_routine'?'save':ev.type;
+    const {data,error}=await SB.rpc('record_match_event',{
+      p_fixture_id:this.fixtureId,p_event_type:eventType,p_club_id:player.clubId,
+      p_player_id:ev.playerId||null,p_secondary_player_id:ev.playerOffId||null,
+      p_minute:Math.max(1,Math.min(120,Number(ev.minute)||1)),p_added_time:0,
+      p_period:Math.max(1,Math.min(5,Number(ev.half)||1)),p_notes:null
+    });
+    if(error)throw error;return data||{ok:true};
+  },
+  async end(){
+    if(!this.fixtureId||!this.started)throw new Error('Perlawanan belum bermula.');
+    const {data,error}=await SB.rpc('end_match',{
+      p_fixture_id:this.fixtureId,p_minute:Math.max(1,Math.min(120,Number(window.M?.minute)||90)),
+      p_period:Math.max(1,Math.min(5,Number(window.M?.half)||2))
+    });
+    if(error)throw error;this.ended=true;return data||{ok:true};
+  },
+  async finalise(){
+    if(!this.fixtureId||!this.ended)throw new Error('Laporan belum ditamatkan oleh operator.');
+    const {data,error}=await SB.rpc('finalize_match',{p_fixture_id:this.fixtureId});
+    if(error)throw error;return data||{ok:true};
+  }
 };
- 
+
 /* ═══════════════════════════════════════════════════════════
    AUTH UI INTEGRATION
    Replaces doLogin() / doRegister() / signOut() in all dashboards
@@ -776,13 +816,12 @@ const DI = {
     return PP.data._ready === true;
   },
 
-  /** Attach a fixture for display only; persistence is explicitly blocked until the approved backend writer exists. */
+  /** Load only assigned fixture lineups. Match actions are persisted through the approved Option C RPCs. */
   async wireObserver(fixtureId) {
-    const fixture = await ObserverDI.setFixture(fixtureId);
-    window.simulateDBWrite = async () => ObserverDI.finalise();
-    return fixture
-      ? { ok: false, reason: 'observer_backend_unavailable', fixture }
-      : { ok: false, reason: 'fixture_not_found' };
+    const data=await ObserverDI.setFixture(fixtureId);
+    if(!data)return {ok:false,reason:'fixture_not_found'};
+    window.simulateDBWrite=async()=>ObserverDI.finalise();
+    return {ok:true,...data};
   },
 };
 
