@@ -55,6 +55,6 @@ test('Vercel exposes /login and HOME remains the static root', async () => {
 test('missing Supabase SDK returns explicit errors instead of fake auth success', async () => {
   const client = await readFile('public/js/supabase.js', 'utf8')
   assert.match(client, /client_not_ready/)
-  assert.match(client, /signInWithOAuth:\s*async\(\)\s*=>\s*\(\{\s*data:\s*\{\s*url:\s*null\s*\},\s*error:\s*clientUnavailable\(\)/)
-  assert.match(client, /resetPasswordForEmail:\s*async\(\)\s*=>\s*\(\{\s*data:\s*null,\s*error:\s*clientUnavailable\(\)/)
+  assert.ok(client.includes('signInWithOAuth: async () => ({ data: { url: null }, error: clientUnavailable() })'))
+  assert.ok(client.includes('resetPasswordForEmail: async () => ({ data: null, error: clientUnavailable() })'))
 })
