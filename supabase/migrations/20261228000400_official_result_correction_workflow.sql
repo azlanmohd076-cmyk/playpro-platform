@@ -87,7 +87,8 @@ BEGIN
         AND r.profile_id = v_uid
         AND r.is_active = true
         AND p.is_active = true
-        AND p.role = 'referee'::public.user_role
+        AND p.is_active = true
+      AND p.role = 'referee'::public.user_role
     );
 
   IF NOT v_authorized THEN
@@ -155,6 +156,14 @@ BEGIN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles AS active_profile
+    WHERE active_profile.id = v_uid
+      AND active_profile.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'An active PlayPro profile is required' USING ERRCODE = '42501';
+  END IF;
+
   SELECT * INTO v_fixture
   FROM public.fixtures AS f
   WHERE f.id = p_fixture_id
@@ -173,6 +182,7 @@ BEGIN
       AND ra.role = 'main_referee'::public.fixture_official_role
       AND r.profile_id = v_uid
       AND r.is_active = true
+      AND p.is_active = true
       AND p.role = 'referee'::public.user_role
   ) THEN
     RAISE EXCEPTION 'Only the appointed active main referee may approve the Match Report'
