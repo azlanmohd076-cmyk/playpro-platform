@@ -172,6 +172,47 @@ begin
     raise exception 'Scoped roster deactivation RPC grants are incorrect';
   end if;
 
+  -- Direct injury-table grants expose operational columns only; clinical notes
+  -- are returned by the separate role-checked RPC.
+  if has_table_privilege('anon','public.player_injuries','select')
+     or has_table_privilege('authenticated','public.player_injuries','select')
+     or has_table_privilege('authenticated','public.player_injuries','insert')
+     or has_table_privilege('authenticated','public.player_injuries','update')
+     or has_table_privilege('authenticated','public.player_injuries','delete') then
+    raise exception 'Direct player_injuries table-wide privilege remains';
+  end if;
+  if has_column_privilege('authenticated','public.player_injuries','diagnosis','select')
+     or has_column_privilege('authenticated','public.player_injuries','treatment_notes','select')
+     or has_column_privilege('authenticated','public.player_injuries','medical_notes','select')
+     or has_column_privilege('authenticated','public.player_injuries','clearance_notes','select')
+     or not has_column_privilege('authenticated','public.player_injuries','injury_type','select') then
+    raise exception 'Injury clinical columns remain directly readable or operational column was revoked';
+  end if;
+  if not has_function_privilege('authenticated','public.get_player_injuries_medical(uuid)','execute')
+     or has_function_privilege('anon','public.get_player_injuries_medical(uuid)','execute') then
+    raise exception 'Clinical injury RPC grants are incorrect';
+  end if;
+  if has_table_privilege('anon','public.v_player_injuries_medical_secure','select')
+     or not has_table_privilege('authenticated','public.v_player_injuries_medical_secure','select')
+     or has_table_privilege('authenticated','public.v_player_injuries_medical','select') then
+    raise exception 'Secure/legacy medical view grants are incorrect';
+  end if;
+  if position('null::text as diagnosis' in lower(pg_get_viewdef('public.v_active_injuries'::regclass,true)))=0
+     or position('null::text as treatment_notes' in lower(pg_get_viewdef('public.v_active_injuries'::regclass,true)))=0
+     or position('null::text as diagnosis' in lower(pg_get_viewdef('public.v_player_injury_history'::regclass,true)))=0 then
+    raise exception 'Operational injury views still expose clinical text values';
+  end if;
+  if has_table_privilege('anon','public.mv_player_search_index','select')
+     or has_table_privilege('authenticated','public.mv_player_search_index','select')
+     or has_table_privilege('anon','public.mv_squad_development','select')
+     or has_table_privilege('authenticated','public.mv_squad_development','select') then
+    raise exception 'Private DOB or injury-risk materialized views remain directly selectable';
+  end if;
+  if position('medical_notes' in pg_get_functiondef('public.audit_trigger_fn()'::regprocedure))=0
+     or position('ic_document_url' in pg_get_functiondef('public.audit_trigger_fn()'::regprocedure))=0 then
+    raise exception 'Audit trigger does not redact identity/medical values in future snapshots';
+  end if;
+
   -- Both document buckets remain private; legacy unrestricted Storage policies are absent.
   if exists(select 1 from storage.buckets where id in ('player-ic-documents','payment-receipts') and public=true) then
     raise exception 'A sensitive document/receipt bucket is public';
