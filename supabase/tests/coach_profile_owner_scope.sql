@@ -1,7 +1,7 @@
 -- Owner-scope and ACL regression test for create_my_coach_profile().
--- Run only in a disposable Supabase development database with:
---   * at least two active profiles.role='coach' profiles with no coaches rows
--- The transaction is rolled back; no fixture/account change is retained.
+-- Run only in a disposable Supabase development database with at least two
+-- active profiles.role='coach' profiles that do not yet have coaches rows.
+-- The test creates temporary rows inside one transaction and rolls it back.
 
 begin;
 
@@ -31,19 +31,6 @@ begin
 
   if v_owner_profile_id is null then
     raise exception 'TEST_FIXTURE_REQUIRED: add an active Coach profile without a coaches row in the disposable database';
-  end if;
-
-  select p.id
-    into v_other_profile_id
-  from public.profiles p
-  where p.id <> v_owner_profile_id
-    and p.role <> 'coach'::public.user_role
-    and p.is_active is true
-  order by p.created_at, p.id
-  limit 1;
-
-  if v_other_profile_id is null then
-    raise exception 'TEST_FIXTURE_REQUIRED: add a second active non-Coach profile in the disposable database';
   end if;
 
   select p.id
@@ -99,8 +86,8 @@ begin
     raise exception 'OWNER_SCOPE_TEST_FAILED: repeated request was not idempotent: %', v_result;
   end if;
 
-  -- A second Coach identity may create only its own row; the RPC has no
-  -- target-profile parameter and must leave the first Coach's row unchanged.
+  -- A second Coach identity may create only its own row; the zero-argument
+  -- RPC must never accept a target profile or change the first Coach's row.
   perform pg_catalog.set_config('request.jwt.claim.sub', v_attacker_profile_id::text, true);
   v_result := public.create_my_coach_profile();
   if (v_result ->> 'success') is distinct from 'true'
@@ -139,8 +126,8 @@ begin
 end;
 $owner_scope_test$;
 
--- Exercise real permission failures as the authenticated API role using the
--- second Coach identity while attempting to write against the first Coach's row.
+-- The second Coach identity now attempts direct cross-owner writes. The role
+-- change makes PostgreSQL ACL enforcement, rather than UI hiding, the test.
 set local role authenticated;
 
 do $direct_dml_test$
