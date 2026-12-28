@@ -4,31 +4,11 @@
 
 BEGIN;
 
--- The public active-suspension view must not expose internal free-text notes.
-CREATE OR REPLACE VIEW public.v_active_suspensions AS
-SELECT
-  s.id,
-  s.player_id,
-  p.full_name AS player_name,
-  p.position AS player_position,
-  p.club_id,
-  cl.name AS club_name,
-  s.league_id,
-  l.name AS league_name,
-  s.suspension_reason,
-  s.matches_suspended,
-  s.matches_served,
-  s.matches_suspended - s.matches_served AS matches_remaining,
-  NULL::text AS reason_notes,
-  s.created_at
-FROM public.suspensions AS s
-JOIN public.players AS p ON p.id=s.player_id
-LEFT JOIN public.clubs AS cl ON cl.id=p.club_id
-JOIN public.leagues AS l ON l.id=s.league_id
-WHERE s.is_active=true
-  AND s.matches_served < s.matches_suspended;
-
--- A top-scorer may only appear publicly when the player's passport is public.
+-- The existing v_active_suspensions view is part of the Owner-approved six-view
+-- allowlist. The public JSON read model below deliberately exposes only its minimum
+-- disciplinary fields and does not include internal reason_notes.
+-- v_top_scorers is rebuilt with the same column contract but excludes players whose
+-- Passport is not opted in to public visibility.
 CREATE OR REPLACE VIEW public.v_top_scorers AS
 SELECT
   p.id AS player_id,
