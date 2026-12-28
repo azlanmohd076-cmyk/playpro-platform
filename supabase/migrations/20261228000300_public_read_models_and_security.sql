@@ -9,6 +9,30 @@ BEGIN;
 -- disciplinary fields and does not include internal reason_notes.
 -- v_top_scorers is rebuilt with the same column contract but excludes players whose
 -- Passport is not opted in to public visibility.
+-- The existing suspension view contains internal reason_notes. Keep its public
+-- column contract stable for current consumers but redact that field in the view.
+CREATE OR REPLACE VIEW public.v_active_suspensions AS
+SELECT
+  s.id,
+  s.player_id,
+  p.full_name AS player_name,
+  p."position" AS player_position,
+  cl.name AS club_name,
+  s.league_id,
+  l.name AS league_name,
+  s.suspension_reason,
+  s.matches_suspended,
+  s.matches_served,
+  s.matches_suspended - s.matches_served AS matches_remaining,
+  NULL::text AS reason_notes,
+  s.created_at
+FROM public.suspensions AS s
+JOIN public.players AS p ON p.id = s.player_id
+LEFT JOIN public.clubs AS cl ON cl.id = p.club_id
+JOIN public.leagues AS l ON l.id = s.league_id
+WHERE s.is_active = true
+  AND s.matches_served < s.matches_suspended;
+
 CREATE OR REPLACE VIEW public.v_top_scorers AS
 SELECT
   p.id AS player_id,
@@ -186,7 +210,6 @@ AS $function$
         'playerId',s.player_id,
         'playerName',s.player_name,
         'playerPosition',s.player_position,
-        'clubId',s.club_id,
         'clubName',s.club_name,
         'leagueId',s.league_id,
         'leagueName',s.league_name,
@@ -194,7 +217,7 @@ AS $function$
         'matchesSuspended',s.matches_suspended,
         'matchesServed',s.matches_served,
         'matchesRemaining',s.matches_remaining,
-        'isActive',s.is_active
+        'isActive',s.matches_remaining > 0
       ) ORDER BY s.created_at DESC NULLS LAST)
       FROM public.v_active_suspensions AS s
     ),'[]'::jsonb),
