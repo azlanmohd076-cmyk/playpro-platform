@@ -412,141 +412,106 @@ const PlayerDI = {
    Replaces DATA object in playpro_public.html
 ═══════════════════════════════════════════════════════════ */
 const PublicDI = {
-
   async boot() {
     try {
       _Loading.show('Loading PlayPro…');
-
-      const [leagues, passportList, wonderkids] = await Promise.all([
-        LeagueRepo.all(),
-        PassportRepo.leaderboard({}, 20),
-        PassportRepo.wonderkids(6),
-      ]);
-
-      // Build public DATA shape matching playpro_public.html expectations
-      const players = passportList.map(r => ({
-        id:       r.playerId,
-        name:     r.fullName,
-        preferred:r.displayName || r.fullName,
-        pos:      r.position,
-        age:      r.age,
-        club:     r.clubName,
-        photo:    r.photoUrl,
-        passport: { score: r.passportScore, band: r.passportBand },
-        band:     r.dnaBand,
-        dna:      { overall: r.dnaOverall, technical: r.dnaTechnical, physical: r.dnaPhysical, mental: r.dnaMental, tactical: r.dnaTactical },
-        potential:{ score: r.potentialScore, cat: r.potentialCategory },
-        attrs:    {},  // loaded on demand when passport page opens
-        stats:    { apps:0, goals:0, assists:0, yellows:0, reds:0 },
-        timeline: [],
-        claimed:  false,
+      const {data,error}=await SB.rpc('get_public_platform_data');
+      if(error)throw error;
+      const raw=data||{};
+      const leagues=(raw.leagues||[]).map(l=>({
+        id:l.id,name:l.name,logoUrl:l.logoUrl,description:l.description,
+        season:l.season,status:l.status,shareUrlSlug:l.shareUrlSlug,
+        followerCount:l.followerCount,reputationScore:l.reputationScore,
+        reputationBand:l.reputationBand,qualityTier:l.qualityTier||null
       }));
-
-      const clubIds = [...new Set(passportList.map(r => r.clubId).filter(Boolean))].slice(0, 6);
-      const clubs = await Promise.all(clubIds.map(async id => {
-        const c = await ClubRepo.get(id);
-        if (!c) return null;
-        return {
-          id:   c.id,
-          name: c.name,
-          tier: 'standard',
-          dna:  { overall: c.dnaOverall ?? 0, tech: c.dnaTechnical ?? 0, phys: c.dnaPhysical ?? 0, ment: c.dnaMental ?? 0, tact: c.dnaTactical ?? 0 },
-          passport: c.clubPassportScore ?? 0,
-          players: 0,
-          description: c.description ?? '',
-        };
-      })).then(r => r.filter(Boolean));
-
-      // Replace DATA global
-      window.DATA = {
-        leagues,
-        clubs,
-        players,
-        standings: {},
-        fixtures: [],
-      };
-
-      // Fetch standings for first active league
-      if (leagues.length) {
-        const s = await LeagueRepo.standings(leagues[0].id);
-        window.DATA.standings[leagues[0].id] = s.map((r, i) => ({
-          pos: r.position ?? i + 1,
-          club: r.clubId,
-          name: r.clubName,
-          p: r.played ?? 0,
-          w: r.wins ?? 0,
-          d: r.draws ?? 0,
-          l: r.losses ?? 0,
-          gf: r.goalsFor ?? 0,
-          ga: r.goalsAgainst ?? 0,
-          gd: r.goalDifference ?? 0,
-          pts: r.points ?? 0,
+      const clubs=(raw.clubs||[]).map(c=>({
+        id:c.id,name:c.name,logoUrl:c.logoUrl,description:c.description,
+        yearFounded:c.yearFounded,homeVenue:c.homeVenue,colours:c.colours,
+        awayColours:c.awayColours,websiteUrl:c.websiteUrl,
+        foundingStory:c.foundingStory,clubType:c.clubType,
+        membershipOpen:c.membershipOpen,
+        dna:{overall:c.dnaOverall??0,tech:c.dnaTechnical??0,phys:c.dnaPhysical??0,
+          ment:c.dnaMental??0,tact:c.dnaTactical??0},
+        passport:c.clubPassportScore??0,players:0,
+        reputationScore:c.reputationScore,reputationBand:c.reputationBand
+      }));
+      const players=(raw.players||[]).map(p=>({
+        id:p.id,name:p.fullName||p.displayName,
+        preferred:p.displayName||p.fullName,
+        pos:p.position,age:p.age,club:p.clubName,clubId:p.clubId,
+        photo:p.photoUrl,nationality:p.nationality,
+        height:p.heightCm,weight:p.weightKg,jersey:p.jerseyNumber,
+        passport:{score:p.passportScore,band:p.passportBand},
+        band:p.dnaBand,
+        dna:{overall:p.dnaOverall,technical:p.dnaTechnical,physical:p.dnaPhysical,
+          mental:p.dnaMental,tactical:p.dnaTactical},
+        potential:{score:p.potentialScore,cat:p.potentialCategory},
+        attrs:{},stats:{apps:0,goals:0,assists:0,yellows:0,reds:0},
+        timeline:[],claimed:false,_loaded:false
+      }));
+      const standingsRows=raw.standings||[];
+      const standings={};
+      leagues.forEach(league=>{
+        standings[league.id]=standingsRows.filter(row=>row.leagueId===league.id).map((r,i)=>({
+          pos:r.position??i+1,club:r.clubId,name:r.clubName,p:r.played??0,
+          w:r.wins??0,d:r.draws??0,l:r.losses??0,gf:r.goalsFor??0,
+          ga:r.goalsAgainst??0,gd:r.goalDifference??0,pts:r.points??0
         }));
-        const fx = await FixtureRepo.byLeague(leagues[0].id, null, 5);
-        window.DATA.fixtures = fx.map(f => ({
-          id:         f.id,
-          home:       f.homeClub?.name ?? '',
-          away:       f.awayClub?.name ?? '',
-          home_score: f.matchResults?.[0]?.homeGoals ?? null,
-          away_score: f.matchResults?.[0]?.awayGoals ?? null,
-          league:     leagues[0].name,
-          date:       f.matchDate ? new Date(f.matchDate).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}) : '',
-          status:     f.status,
-          minute:     null,
-        }));
-      }
+      });
+      const fixtures=(raw.fixtures||[]).map(f=>({
+        id:f.id,home:f.homeClub?.name??'',away:f.awayClub?.name??'',
+        home_score:f.matchResults?.[0]?.homeGoals??null,
+        away_score:f.matchResults?.[0]?.awayGoals??null,
+        league:f.leagueName||'',date:f.matchDate?new Date(f.matchDate).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'',
+        status:f.status,minute:null
+      }));
+      window.DATA={leagues,clubs,players,standings,fixtures};
 
-      // Patch passport open handler to load full player data on demand
-      const _origShowPassport = window.showPassport;
-      window.showPassport = async function(id) {
-        const existing = window.DATA.players.find(p => p.id === id);
-        if (existing && !existing._loaded) {
-          existing._loaded = true;
-          const [attrMap, stats, development] = await Promise.all([
-            PlayerRepo.attributes(id),
-            PlayerRepo.seasonStats(id),
-            PlayerRepo.development(id),
-          ]);
-          Object.assign(existing.attrs, _flatAttrs(attrMap));
-          if (stats) {
-            existing.stats.apps    = stats.apps;
-            existing.stats.goals   = stats.goals;
-            existing.stats.assists = stats.assists;
-            existing.stats.yellows = stats.yellows;
-            existing.stats.reds    = stats.reds;
-            existing.stats.rating_avg = stats.ratingAvg;
+      const _origShowPassport=window.showPassport;
+      window.showPassport=async function(id){
+        const existing=window.DATA.players.find(p=>p.id===id);
+        if(existing&&!existing._loaded){
+          existing._loaded=true;
+          const session=await Auth.session().catch(()=>null);
+          if(session){
+            const [attrMap,stats,development]=await Promise.all([
+              PlayerRepo.attributes(id),PlayerRepo.seasonStats(id),PlayerRepo.development(id)
+            ]);
+            Object.assign(existing.attrs,_flatAttrs(attrMap));
+            if(stats){
+              existing.stats.apps=stats.apps;
+              existing.stats.goals=stats.goals;
+              existing.stats.assists=stats.assists;
+              existing.stats.yellows=stats.yellows;
+              existing.stats.reds=stats.reds;
+              existing.stats.rating_avg=stats.ratingAvg;
+            }
+            if(development){
+              existing.projection={peak_dna:development.projectedPeakDna??null,
+                peak_age:development.projectedPeakAge??null,
+                phase:development.developmentPhase??null,
+                wonderkid:development.isWonderkid??false,
+                wonderkid_score:development.wonderkidScore??null};
+            }
+            existing.timeline=_buildTimeline(stats,existing);
           }
-          if (development) {
-            existing.projection = {
-              peak_dna:      development.projectedPeakDna ?? null,
-              peak_age:      development.projectedPeakAge ?? null,
-              phase:         development.developmentPhase ?? null,
-              wonderkid:     development.isWonderkid ?? false,
-              wonderkid_score: development.wonderkidScore ?? null,
-            };
-          }
-          existing.timeline = _buildTimeline(stats, existing);
         }
-        if (_origShowPassport) _origShowPassport(id);
+        if(_origShowPassport)_origShowPassport(id);
       };
-
-      // Patch follow toggle
-      const _origFollow = window.toggleFollow;
-      window.toggleFollow = async function(id, type, btn) {
-        const session = await Auth.session();
-        if (!session) { if (window.PP) PP.toast('Sign in to follow'); return; }
-        const { following, ok } = await FollowRepo.toggle(type, id);
-        if (ok) {
-          btn.className = following ? 'follow-btn following' : 'follow-btn';
-          btn.textContent = following ? '✓ Following' : '+ Follow';
-          if (window.PP) PP.toast(following ? "Following! You'll get updates." : 'Unfollowed');
+      const _origFollow=window.toggleFollow;
+      window.toggleFollow=async function(id,type,btn){
+        const session=await Auth.session();
+        if(!session){if(window.PP)PP.toast('Sign in to follow');return;}
+        const {following,ok}=await FollowRepo.toggle(type,id);
+        if(ok){
+          btn.className=following?'follow-btn following':'follow-btn';
+          btn.textContent=following?'✓ Following':'+ Follow';
+          if(window.PP)PP.toast(following?"Following! You'll get updates.":'Unfollowed');
         }
       };
-
-      PP.data._ready = true;
+      PP.data._ready=true;
       _Loading.hide();
-
-    } catch(e) { _err('PublicDI.boot', e); _Loading.hide(); }
+    }catch(e){_err('PublicDI.boot',e);_Loading.hide();}
   },
 };
 
