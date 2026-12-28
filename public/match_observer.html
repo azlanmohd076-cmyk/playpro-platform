@@ -507,7 +507,7 @@ input,select,textarea{font-family:var(--f);outline:none}
     <div class="screen hidden" id="lineup-screen">
       <div id="lineup-header">
         <div id="lineup-header-title">Squad Lineup</div>
-        <button id="lineup-add-btn" onclick="openAddPlayerModal()">+ Add Player</button>
+        <span id="lineup-readonly-note" style="font-size:11px;color:var(--grey-500)">Official lineup · read only</span>
       </div>
       <div id="lineup-body">
         <div class="lineup-team-title">
@@ -548,7 +548,7 @@ input,select,textarea{font-family:var(--f);outline:none}
       <div class="ft-ratings-title">⭐ Player Ratings</div>
       <div id="ft-ratings-list"></div>
       <div class="ft-actions">
-        <button class="ft-btn-primary" onclick="finaliseMatch()">💾 Finalise & Update Stats</button>
+        <button class="ft-btn-primary" onclick="finaliseMatch()">✅ Submit / Approve Match Report</button>
         <button class="ft-btn-ghost" onclick="closeFT()">Back to Match</button>
       </div>
     </div>
@@ -670,42 +670,24 @@ let M = {
 
 let nextPlayerId = 1;
 let nextEventId  = 1;
+window.M=M;
 
 /* ═══════════════════════════════════════════════
    SETUP → START
 ═══════════════════════════════════════════════ */
 function startMatch() {
-  M.home = document.getElementById('s-home').value.trim() || 'Home';
-  M.away = document.getElementById('s-away').value.trim() || 'Away';
-  M.league = document.getElementById('s-league').value.trim() || 'PlayPro';
-  M.homeFormation = document.getElementById('s-home-formation').value;
-  M.awayFormation = document.getElementById('s-away-formation').value;
-  M.started = true;
-
-  // Seed demo players if empty
-  if (M.players.length === 0) {
-    const homeNames = ['Rizal','Hafiz','Azri','Fadhli','Syukri','Amirul','Zulkifli','Fariz','Hakim','Azrul','Nizam'];
-    const awayNames = ['Haziq','Danish','Izzat','Muzakir','Hafizuddin','Aizat','Rashdan','Farhan','Yusri','Kamal','Firdaus'];
-    const positions = ['GK','CB','CB','LB','RB','CDM','CM','CM','LW','RW','ST'];
-    homeNames.forEach((n, i) => addPlayer(n, i+1, 'home', positions[i] || 'CM', 'starter'));
-    awayNames.forEach((n, i) => addPlayer(n, i+1, 'away', positions[i] || 'CM', 'starter'));
-  }
-
-  // Update UI
-  document.getElementById('header-match').textContent = M.home + ' vs ' + M.away;
-  document.getElementById('header-league').textContent = M.league;
-  document.getElementById('sb-home').textContent = M.home;
-  document.getElementById('sb-away').textContent = M.away;
-  document.getElementById('lt-home-title').textContent = M.home;
-  document.getElementById('lt-away-title').textContent = M.away;
-
-  renderPlayerStrip();
-  renderLineup();
-  renderFeed();
-  updateScoreboard();
-
-  showScreen('live');
-  switchTab('live');
+  if(!M.fixtureId||M.players.length===0){toast('Fixture dan lineup rasmi diperlukan.');return false;}
+  M.homeFormation=document.getElementById('s-home-formation').value;
+  M.awayFormation=document.getElementById('s-away-formation').value;
+  M.started=true;
+  document.getElementById('header-match').textContent=M.home+' vs '+M.away;
+  document.getElementById('header-league').textContent=M.league;
+  document.getElementById('sb-home').textContent=M.home;
+  document.getElementById('sb-away').textContent=M.away;
+  document.getElementById('lt-home-title').textContent=M.home;
+  document.getElementById('lt-away-title').textContent=M.away;
+  renderPlayerStrip();renderLineup();renderFeed();updateScoreboard();
+  showScreen('live');switchTab('live');return true;
 }
 
 /* ═══════════════════════════════════════════════
@@ -744,49 +726,11 @@ function setHalf(h) {
 /* ═══════════════════════════════════════════════
    PLAYERS
 ═══════════════════════════════════════════════ */
-function addPlayer(name, num, team, pos, role) {
-  const id = 'p' + (nextPlayerId++);
-  M.players.push({ id, name, num, team, pos, role, active: true });
-  M.stats[id] = {
-    goals:0, assists:0, sot:0, shots:0,
-    pass_ok:0, pass_fail:0,
-    tackles_won:0, tackles_lost:0,
-    saves:0, interceptions:0,
-    yellows:0, reds:0,
-    minutes: role === 'starter' ? 90 : 0,
-    rating: null
-  };
-}
-
-function openAddPlayerModal() {
-  document.getElementById('ap-name').value = '';
-  document.getElementById('ap-num').value = '';
-  document.getElementById('add-player-modal').classList.remove('hidden');
-}
-function closeAddPlayerModal() {
-  document.getElementById('add-player-modal').classList.add('hidden');
-}
-function savePlayer() {
-  const name = document.getElementById('ap-name').value.trim();
-  const num  = parseInt(document.getElementById('ap-num').value) || nextPlayerId;
-  const team = document.getElementById('ap-team').value;
-  const pos  = document.getElementById('ap-pos').value;
-  const role = document.getElementById('ap-role').value;
-  if (!name) { toast('Enter player name'); return; }
-  addPlayer(name, num, team, pos, role);
-  renderPlayerStrip();
-  renderLineup();
-  closeAddPlayerModal();
-  toast('Player added: ' + name);
-}
-
-function removePlayer(id) {
-  M.players = M.players.filter(p => p.id !== id);
-  if (M.selectedPlayer === id) M.selectedPlayer = null;
-  renderPlayerStrip();
-  renderLineup();
-  renderSelectedBanner();
-}
+function addPlayer(){toast('Lineup dikawal oleh data pendaftaran fixture.');}
+function openAddPlayerModal(){toast('Lineup fixture ialah read-only.');}
+function closeAddPlayerModal(){document.getElementById('add-player-modal').classList.add('hidden');}
+function savePlayer(){toast('Tambah pemain melalui modul pengurusan lineup.');}
+function removePlayer(){toast('Lineup fixture tidak boleh diubah dari Match Observer.');}
 
 /* ═══════════════════════════════════════════════
    PLAYER SELECTION
@@ -840,32 +784,21 @@ function renderSelectedBanner() {
 /* ═══════════════════════════════════════════════
    EVENT LOGGING
 ═══════════════════════════════════════════════ */
-function logEvent(type) {
-  if (!M.selectedPlayer && !['substitution_on','substitution_off'].includes(type)) {
-    toast('Select a player first');
-    pulse('#event-panel');
-    return;
-  }
-  const pid = M.selectedPlayer;
-  const ev = {
-    id:    'e' + (nextEventId++),
-    type,
-    playerId: pid,
-    minute: M.minute,
-    half:   M.half,
-    ts:     Date.now()
-  };
-  M.events.push(ev);
-  updateStats(ev);
-  updateScoreboard();
-  renderSelectedBanner();
-  renderFeed();
-  persistEvents();
-
-  // Visual feedback
-  const label = eventLabel(type);
-  toast(M.minute + "' — " + label);
-  showSyncDot();
+async function logEvent(type) {
+  if(!M.selectedPlayer){toast('Pilih pemain dahulu');pulse('#event-panel');return;}
+  if(!window.ObserverDI?.record){toast('Sambungan Match Observer belum tersedia.');return;}
+  const player=M.players.find(p=>p.id===M.selectedPlayer);
+  if(!player?.clubId){toast('Pemain tiada kelab dalam lineup rasmi.');return;}
+  const event={id:null,type,playerId:player.id,minute:M.minute||1,half:M.half,ts:Date.now()};
+  try{
+    const saved=await window.ObserverDI.record(event);
+    event.id=saved.event_id;event.sequence=saved.sequence;event.clubId=player.clubId;event.persisted=true;
+    M.events.push(event);updateStats(event);
+    if(Number.isFinite(Number(saved.home_score)))M.homeGoals=Number(saved.home_score);
+    if(Number.isFinite(Number(saved.away_score)))M.awayGoals=Number(saved.away_score);
+    updateScoreboard();renderSelectedBanner();renderFeed();persistEvents();
+    toast(M.minute+"' — "+eventLabel(type)+" · disimpan");showSyncDot();
+  }catch(error){console.error('[Match Observer] Event rejected:',error);toast('❌ Event tidak disimpan: '+(error.message||'Cuba lagi.'));}
 }
 
 function updateStats(ev) {
@@ -880,40 +813,16 @@ function updateStats(ev) {
     case 'pass_failed':       s.pass_fail++;    break;
     case 'tackle_won':        s.tackles_won++;  break;
     case 'tackle_lost':       s.tackles_lost++; break;
-    case 'keeper_save_routine':s.saves++;       break;
+    case 'keeper_save_routine': case 'save': s.saves++;       break;
     case 'interception':      s.interceptions++;break;
     case 'yellow_card':       s.yellows++;      break;
     case 'red_card':          s.reds++;         break;
   }
 }
 
-function undoLastEvent() {
-  if (M.events.length === 0) { toast('No events to undo'); return; }
-  const ev = M.events.pop();
-  // Reverse stats
-  const s = M.stats[ev.playerId];
-  if (s) {
-    switch(ev.type) {
-      case 'goal':              s.goals--;        M.homeGoals -= teamOf(ev.playerId) === 'home' ? 1 : 0; M.awayGoals -= teamOf(ev.playerId) === 'away' ? 1 : 0; break;
-      case 'assist':            s.assists--;      break;
-      case 'shot_on_target':    s.sot--;s.shots--;break;
-      case 'shot_off_target':   s.shots--;        break;
-      case 'pass_successful':   s.pass_ok--;      break;
-      case 'pass_failed':       s.pass_fail--;    break;
-      case 'tackle_won':        s.tackles_won--;  break;
-      case 'tackle_lost':       s.tackles_lost--; break;
-      case 'keeper_save_routine':s.saves--;       break;
-      case 'interception':      s.interceptions--;break;
-      case 'yellow_card':       s.yellows--;      break;
-      case 'red_card':          s.reds--;         break;
-    }
-  }
-  M.homeGoals = Math.max(0, M.homeGoals);
-  M.awayGoals = Math.max(0, M.awayGoals);
-  updateScoreboard();
-  renderSelectedBanner();
-  renderFeed();
-  toast('Event removed: ' + eventLabel(ev.type));
+async function undoLastEvent() {
+  if(!M.events.length){toast('Tiada event untuk dibatalkan');return;}
+  await undoSpecific(M.events[M.events.length-1].id);
 }
 
 /* ═══════════════════════════════════════════════
@@ -942,24 +851,20 @@ function renderSubLists() {
 }
 document.getElementById('sub-team').addEventListener('change', renderSubLists);
 
-function saveSubstitution() {
-  if (!M.subOff || !M.subOn) { toast('Select player off and player on'); return; }
-  const pOff = M.players.find(p => p.id === M.subOff);
-  const pOn  = M.players.find(p => p.id === M.subOn);
-  pOff.role = 'sub';
-  pOn.role  = 'starter';
-  M.stats[pOn.id].minutes = 90 - M.minute;
-  M.events.push({
-    id: 'e'+(nextEventId++), type:'substitution_on',
-    playerId: pOn.id, playerOffId: M.subOff,
-    minute: M.minute, half: M.half, ts: Date.now()
-  });
-  toast(`${M.minute}' Sub: ${pOn.name} on, ${pOff.name} off`);
-  renderPlayerStrip();
-  renderLineup();
-  renderFeed();
-  persistEvents();
-  closeSubModal();
+async function saveSubstitution() {
+  if(!M.subOff||!M.subOn){toast('Pilih pemain keluar dan masuk');return;}
+  const pOff=M.players.find(p=>p.id===M.subOff),pOn=M.players.find(p=>p.id===M.subOn);
+  const team=document.getElementById('sub-team').value;
+  if(!pOff||!pOn||pOff.team!==pOn.team||pOff.team!==team){toast('Pilihan pertukaran tidak sah.');return;}
+  const event={id:null,type:'substitution_on',playerId:pOn.id,playerOffId:pOff.id,minute:M.minute||1,half:M.half,ts:Date.now()};
+  try{
+    const saved=await window.ObserverDI.record(event);
+    event.id=saved.event_id;event.sequence=saved.sequence;event.clubId=pOn.clubId;event.persisted=true;
+    pOff.role='sub';pOn.role='starter';M.events.push(event);
+    renderPlayerStrip();renderLineup();renderFeed();persistEvents();
+    toast(M.minute+"' Pertukaran disimpan: "+pOn.name+" masuk, "+pOff.name+" keluar");
+    closeSubModal();
+  }catch(error){console.error('[Match Observer] Substitution rejected:',error);toast('❌ Pertukaran tidak disimpan: '+(error.message||'Cuba lagi.'));}
 }
 
 /* ═══════════════════════════════════════════════
@@ -1004,23 +909,21 @@ function renderFeed() {
 
 function clearLastEvent() { undoLastEvent(); }
 
-function undoSpecific(eid) {
-  const idx = M.events.findIndex(e => e.id === eid);
-  if (idx === -1) return;
-  const ev = M.events.splice(idx, 1)[0];
-  const s = M.stats[ev.playerId];
-  if (s) {
-    // Reverse the stat
-    if (ev.type === 'goal') {
-      s.goals = Math.max(0, s.goals - 1);
-      if (teamOf(ev.playerId) === 'home') M.homeGoals = Math.max(0, M.homeGoals-1);
-      else M.awayGoals = Math.max(0, M.awayGoals-1);
-    }
-  }
-  updateScoreboard();
-  renderFeed();
-  renderSelectedBanner();
-  toast('Event removed');
+async function undoSpecific(eid) {
+  const ev=M.events.find(e=>e.id===eid);if(!ev)return;
+  const reason=window.prompt('Nyatakan sebab pembetulan/pembatalan event ini:');
+  if(!reason||!reason.trim())return;
+  try{
+    await window.ObserverDI.voidEvent(eid,reason.trim());
+    M.events=M.events.filter(e=>e.id!==eid);M.homeGoals=0;M.awayGoals=0;
+    Object.values(M.stats).forEach(s=>{
+      s.goals=0;s.assists=0;s.sot=0;s.shots=0;s.pass_ok=0;s.pass_fail=0;
+      s.tackles_won=0;s.tackles_lost=0;s.saves=0;s.interceptions=0;s.yellows=0;s.reds=0;
+    });
+    M.events.forEach(e=>{if(e.playerId&&M.stats[e.playerId])updateStats(e);});
+    updateScoreboard();renderFeed();renderSelectedBanner();persistEvents();
+    toast('Event dibatalkan dan pembetulan direkodkan.');
+  }catch(error){console.error('[Match Observer] Correction rejected:',error);toast('❌ Pembetulan tidak disimpan: '+(error.message||'Cuba lagi.'));}
 }
 
 /* ═══════════════════════════════════════════════
@@ -1040,7 +943,7 @@ function renderLineup() {
               <div class="lp-pos">${p.pos}</div>
             </div>
             <div class="lp-role ${p.role}">${p.role}</div>
-            <button class="lp-del" onclick="removePlayer('${p.id}')">✕</button>
+            
           </div>`).join('');
   });
 }
@@ -1048,50 +951,30 @@ function renderLineup() {
 /* ═══════════════════════════════════════════════
    FULL TIME FLOW
 ═══════════════════════════════════════════════ */
-function endMatchFlow() {
+async function endMatchFlow() {
+  if(!M.started||M.events.length===0){toast('Rekod sekurang-kurangnya satu event sebelum tamat.');return;}
   stopClock();
-  computeRatings();
-
-  document.getElementById('ft-match-label').textContent = M.home + ' vs ' + M.away;
-  document.getElementById('ft-score').textContent = M.homeGoals + ' — ' + M.awayGoals;
-
-  // Stats grid
-  const totalGoals  = M.homeGoals + M.awayGoals;
-  const totalShots  = Object.values(M.stats).reduce((a,s) => a+s.shots, 0);
-  const totalPasses = Object.values(M.stats).reduce((a,s) => a+s.pass_ok+s.pass_fail, 0);
-  const passAcc     = totalPasses > 0
-    ? Math.round(Object.values(M.stats).reduce((a,s) => a+s.pass_ok, 0) / totalPasses * 100) : 0;
-
-  document.getElementById('ft-stats-grid').innerHTML = [
-    [totalGoals, 'Goals'],
-    [totalShots, 'Shots'],
-    [totalPasses, 'Passes'],
-    [passAcc + '%', 'Pass Acc'],
-  ].map(([v,l]) => `<div class="ft-stat"><div class="ft-stat-num">${v}</div><div class="ft-stat-lbl">${l}</div></div>`).join('');
-
-  // Ratings
-  const rated = M.players
-    .filter(p => M.stats[p.id]?.rating !== null)
-    .sort((a,b) => (M.stats[b.id].rating||0) - (M.stats[a.id].rating||0))
-    .slice(0, 8);
-
-  document.getElementById('ft-ratings-list').innerHTML = rated.map(p => {
-    const r = M.stats[p.id].rating;
-    const s = M.stats[p.id];
-    const cls = r >= 8 ? 'rating-elite' : r >= 6.5 ? 'rating-good' : r >= 5 ? 'rating-avg' : 'rating-poor';
-    const role = inferRole(p, s);
-    const motm = M.stats[p.id].motm ? ' ⭐' : '';
-    return `<div class="ft-player-rating">
-      <div class="ft-pr-num">#${p.num}</div>
-      <div style="flex:1;min-width:0">
-        <div class="ft-pr-name">${p.name}${motm}</div>
-        <div style="font-size:10px;color:var(--grey-400);margin-top:1px">${role}</div>
-      </div>
-      <div class="ft-pr-rating ${cls}">${r.toFixed(1)}</div>
-    </div>`;
-  }).join('');
-
-  document.getElementById('ft-overlay').classList.remove('hidden');
+  try{
+    const result=await window.ObserverDI.end();M.databaseDraftSaved=true;
+    if(Number.isFinite(Number(result.home_goals)))M.homeGoals=Number(result.home_goals);
+    if(Number.isFinite(Number(result.away_goals)))M.awayGoals=Number(result.away_goals);
+    updateScoreboard();computeRatings();
+    document.getElementById('ft-match-label').textContent=M.home+' vs '+M.away;
+    document.getElementById('ft-score').textContent=M.homeGoals+' — '+M.awayGoals;
+    const totalGoals=M.homeGoals+M.awayGoals;
+    const totalShots=Object.values(M.stats).reduce((a,s)=>a+s.shots,0);
+    const totalPasses=Object.values(M.stats).reduce((a,s)=>a+s.pass_ok+s.pass_fail,0);
+    const passAcc=totalPasses>0?Math.round(Object.values(M.stats).reduce((a,s)=>a+s.pass_ok,0)/totalPasses*100):0;
+    document.getElementById('ft-stats-grid').innerHTML=[
+      [totalGoals,'Goals'],[totalShots,'Shots'],[totalPasses,'Passes'],[passAcc+'%','Pass Acc']
+    ].map(([v,l])=>'<div class="ft-stat"><div class="ft-stat-num">'+v+'</div><div class="ft-stat-lbl">'+l+'</div></div>').join('');
+    const rated=M.players.filter(p=>M.stats[p.id]?.rating!==null).sort((a,b)=>(M.stats[b.id].rating||0)-(M.stats[a.id].rating||0)).slice(0,8);
+    document.getElementById('ft-ratings-list').innerHTML=rated.map(p=>{
+      const rating=M.stats[p.id].rating,cls=rating>=8?'rating-elite':rating>=6.5?'rating-good':rating>=5?'rating-avg':'rating-poor';
+      return '<div class="ft-player-rating"><div class="ft-pr-num">#'+p.num+'</div><div style="flex:1;min-width:0"><div class="ft-pr-name">'+p.name+'</div></div><div class="ft-pr-rating '+cls+'">'+rating.toFixed(1)+'</div></div>';
+    }).join('');
+    document.getElementById('ft-overlay').classList.remove('hidden');
+  }catch(error){console.error('[Match Observer] End rejected:',error);toast('❌ Perlawanan belum tamat: '+(error.message||'Cuba lagi.'));}
 }
 
 function computeRatings() {
@@ -1118,38 +1001,19 @@ function computeRatings() {
 }
 
 async function finaliseMatch() {
-  stopClock();
-  persistEvents(); // local recovery copy only; this is not a database save.
-
-  let result = null;
-  try {
-    result = typeof simulateDBWrite === 'function'
-      ? await simulateDBWrite()
-      : { ok: false, reason: 'observer_backend_unavailable' };
-  } catch (error) {
-    console.error('[Match Observer] Persistence check failed:', error);
-    result = { ok: false, reason: 'observer_backend_unavailable' };
-  }
-
-  M.databasePersisted = result?.ok === true;
-  document.getElementById('ft-overlay').classList.add('hidden');
-  if (!result?.ok) {
-    const detail = result?.message || 'Sambungan simpanan perlawanan belum tersedia untuk database ini.';
-    toast('⚠️ Ringkasan sahaja — belum disimpan ke database. ' + detail);
+  stopClock();persistEvents();
+  try{
+    const result=await window.ObserverDI.finalise();
+    M.databasePersisted=result?.official===true||result?.already_official===true;
+    M.databaseDraftSaved=true;document.getElementById('ft-overlay').classList.add('hidden');
+    toast('✅ Keputusan rasmi diluluskan oleh Pengadil Utama.');showFinalSummary();
+  }catch(error){
+    document.getElementById('ft-overlay').classList.add('hidden');
+    M.databasePersisted=false;M.databaseDraftSaved=true;
+    if(error.code==='42501'||String(error.message||'').includes('42501'))toast('Laporan disimpan sebagai draf. Menunggu kelulusan Pengadil Utama.');
+    else toast('❌ Kelulusan rasmi belum berjaya: '+(error.message||'Cuba lagi.'));
     showFinalSummary();
-    return;
   }
-
-  toast('✅ Rekod perlawanan berjaya disimpan ke database.');
-  showFinalSummary();
-}
-
-// simulateDBWrite is overridden by dashboard_integration.js (ObserverDI.finalise)
-// when DI.wireObserver(fixtureId) is called.
-// Fallback for offline / no-fixture mode:
-function simulateDBWrite() {
-  console.log('[Observer] No fixture wired — local session only.');
-  return Promise.resolve({ ok: false, reason: 'no_fixture' });
 }
 
 function inferRole(p, s) {
@@ -1191,6 +1055,7 @@ function showFinalSummary() {
 
   // Attribute movement is a client-side estimate unless the backend writer confirms a save.
   const persisted = M.databasePersisted === true;
+  const draftSaved = M.databaseDraftSaved === true;
   const panelBg = persisted ? 'var(--green-light)' : 'rgba(245,158,11,.12)';
   const panelBorder = persisted ? 'var(--green)' : 'rgba(245,158,11,.55)';
   const panelTitleColor = persisted ? 'var(--green-dark)' : '#92400e';
@@ -1198,7 +1063,7 @@ function showFinalSummary() {
     <div style="margin:12px 14px;background:${panelBg};border-radius:var(--r);
       border:1.5px solid ${panelBorder};padding:14px">
       <div style="font-size:13px;font-weight:700;color:${panelTitleColor};margin-bottom:8px">
-        ${persisted ? '✓ Database save confirmed' : '⚠️ Local summary only — not saved to database'}
+        ${persisted ? '✓ Official result approved by main referee' : draftSaved ? '◷ Match report saved — awaiting main referee approval' : '⚠️ Local summary only — not saved to database'}
       </div>
       ${summaryLines.slice(0,6).map(({p,s,nudges}) => `
         <div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid rgba(0,0,0,.08)">
@@ -1209,8 +1074,10 @@ function showFinalSummary() {
         </div>`).join('')}
       <div style="font-size:11px;color:var(--grey-600);margin-top:8px">
         ${persisted
-          ? 'Database accepted the match record.'
-          : 'The values above are local estimates only. DNA and Football Passport were not recalculated or updated in the database.'}
+          ? 'The official match result and derived statistics are confirmed in the database. DNA/Passport analytics are handled by their own reviewed pipeline.'
+          : draftSaved
+            ? 'The event ledger and provisional result are in the database. The main referee must approve the report before league standings become official.'
+            : 'The values above are local estimates only. DNA and Football Passport were not recalculated or updated in the database.'}
       </div>
     </div>`;
 
@@ -1380,17 +1247,35 @@ showScreen('setup');
 document.getElementById('tab-bar').style.display = 'none';
 
 async function startMatch_wrapped() {
-  document.getElementById('tab-bar').style.display = 'flex';
-  startMatch();
-  // Wire Supabase if a fixture_id is in the URL: ?fixture=<uuid>
-  const urlFixtureId = new URLSearchParams(window.location.search).get('fixture');
-  if (urlFixtureId && typeof DI !== 'undefined') {
-    const link = await DI.wireObserver(urlFixtureId);
-    if (link?.fixture) {
-      toast('📋 Fixture dimuatkan. Simpanan database belum tersedia; rekod kekal setempat.');
-    } else {
-      toast('⚠️ Fixture tidak dapat dimuatkan. Perlawanan ini hanya setempat.');
+  const fixtureId=new URLSearchParams(window.location.search).get('fixture');
+  if(!fixtureId||!window.DI){toast('Buka Match Observer daripada fixture rasmi dengan lineup dan tugasan pegawai.');return;}
+  try{
+    const link=await DI.wireObserver(fixtureId);
+    if(!link?.ok||!link.fixture)throw new Error('Fixture tidak dijumpai atau tidak boleh dibaca.');
+    const fixture=link.fixture;M.fixtureId=fixture.id;
+    M.home=fixture.homeClub?.name||'Home';M.away=fixture.awayClub?.name||'Away';
+    M.league=fixture.leagues?.name||'PlayPro';M.players=link.players||[];M.stats={};
+    M.players.forEach(player=>{
+      M.stats[player.id]={goals:0,assists:0,sot:0,shots:0,pass_ok:0,pass_fail:0,
+        tackles_won:0,tackles_lost:0,saves:0,interceptions:0,yellows:0,reds:0,
+        minutes:0,rating:null,motm:false};
+    });
+    if(!M.players.some(p=>p.team==='home'&&p.role==='starter')||!M.players.some(p=>p.team==='away'&&p.role==='starter')){
+      throw new Error('Kedua-dua pasukan mesti mempunyai pemain starter dalam lineup rasmi.');
     }
+    document.getElementById('s-home').value=M.home;document.getElementById('s-away').value=M.away;document.getElementById('s-league').value=M.league;
+    const homeFormation=link.homeLineup.find(p=>p.formation)?.formation;
+    const awayFormation=link.awayLineup.find(p=>p.formation)?.formation;
+    if(homeFormation)document.getElementById('s-home-formation').value=homeFormation;
+    if(awayFormation)document.getElementById('s-away-formation').value=awayFormation;
+    const started=await DI.ObserverDI.start();M.startEventId=started.event_id||null;
+    document.getElementById('tab-bar').style.display='flex';
+    if(!startMatch())throw new Error('UI tidak dapat memulakan perlawanan.');
+    toast('Fixture dan lineup dimuatkan. Event kini disimpan terus ke backend.');
+  }catch(error){
+    console.error('[Match Observer] Start rejected:',error);
+    document.getElementById('tab-bar').style.display='none';
+    toast('❌ Tidak boleh mula: '+(error.message||'Semak tugasan observer, pengadil dan lineup.'));
   }
 }
 // Override the original startMatch call
