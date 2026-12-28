@@ -18,6 +18,7 @@ AS $function$
       SELECT 1
       FROM public.profiles AS p
       WHERE p.id = (SELECT auth.uid())
+        AND p.is_active = true
         AND p.role IN (
           'developer'::public.user_role,
           'league_admin'::public.user_role,
@@ -46,17 +47,21 @@ AS $function$
     OR EXISTS (
       SELECT 1
       FROM public.match_admin_assignments AS ma
+      JOIN public.profiles AS p ON p.id = ma.profile_id
       WHERE ma.fixture_id = p_fixture_id
         AND ma.profile_id = (SELECT auth.uid())
+        AND p.is_active = true
         AND ma.status <> 'revoked'
     )
     OR EXISTS (
       SELECT 1
       FROM public.referee_assignments AS ra
       JOIN public.referees AS r ON r.id = ra.referee_id
+      JOIN public.profiles AS p ON p.id = r.profile_id
       WHERE ra.fixture_id = p_fixture_id
         AND r.profile_id = (SELECT auth.uid())
         AND r.is_active = true
+        AND p.is_active = true
     );
 $function$;
 
@@ -642,6 +647,14 @@ BEGIN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles AS active_profile
+    WHERE active_profile.id = v_uid
+      AND active_profile.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'An active PlayPro profile is required' USING ERRCODE = '42501';
+  END IF;
+
   SELECT * INTO v_fixture
   FROM public.fixtures AS f
   WHERE f.id = p_fixture_id
@@ -764,6 +777,14 @@ BEGIN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles AS active_profile
+    WHERE active_profile.id = v_uid
+      AND active_profile.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'An active PlayPro profile is required' USING ERRCODE = '42501';
+  END IF;
+
   SELECT * INTO v_fixture
   FROM public.fixtures AS f
   WHERE f.id = p_fixture_id
@@ -805,6 +826,7 @@ BEGIN
     WHERE ra.fixture_id = p_fixture_id
       AND ra.role = 'main_referee'::public.fixture_official_role
       AND r.is_active = true
+      AND p.is_active = true
       AND p.role = 'referee'::public.user_role
   ) OR NOT EXISTS (
     SELECT 1 FROM public.referee_assignments AS ra
@@ -813,6 +835,7 @@ BEGIN
     WHERE ra.fixture_id = p_fixture_id
       AND ra.role = 'assistant_referee_1'::public.fixture_official_role
       AND r.is_active = true
+      AND p.is_active = true
       AND p.role = 'referee'::public.user_role
   ) OR NOT EXISTS (
     SELECT 1 FROM public.referee_assignments AS ra
@@ -821,6 +844,7 @@ BEGIN
     WHERE ra.fixture_id = p_fixture_id
       AND ra.role = 'assistant_referee_2'::public.fixture_official_role
       AND r.is_active = true
+      AND p.is_active = true
       AND p.role = 'referee'::public.user_role
   ) THEN
     RAISE EXCEPTION 'The appointed main referee and two assistant referees must be active before kick-off';
@@ -838,6 +862,7 @@ BEGIN
         'assistant_referee_2'::public.fixture_official_role
       )
       AND r.is_active = true
+      AND p.is_active = true
       AND p.role = 'referee'::public.user_role
   ) <> 3 THEN
     RAISE EXCEPTION 'Main referee and both assistant referees must be three distinct active profiles';
@@ -939,6 +964,14 @@ DECLARE
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles AS active_profile
+    WHERE active_profile.id = v_uid
+      AND active_profile.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'An active PlayPro profile is required' USING ERRCODE = '42501';
   END IF;
 
   IF p_event_type IN ('match_start'::public.match_event_type,'match_end'::public.match_event_type) THEN
@@ -1075,6 +1108,14 @@ BEGIN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles AS active_profile
+    WHERE active_profile.id = v_uid
+      AND active_profile.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'An active PlayPro profile is required' USING ERRCODE = '42501';
+  END IF;
+
   SELECT * INTO v_fixture
   FROM public.fixtures AS f
   WHERE f.id = p_fixture_id
@@ -1180,6 +1221,14 @@ BEGIN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles AS active_profile
+    WHERE active_profile.id = v_uid
+      AND active_profile.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'An active PlayPro profile is required' USING ERRCODE = '42501';
+  END IF;
+
   SELECT * INTO v_fixture
   FROM public.fixtures AS f
   WHERE f.id = p_fixture_id
@@ -1198,6 +1247,7 @@ BEGIN
       AND ra.role = 'main_referee'::public.fixture_official_role
       AND r.profile_id = v_uid
       AND r.is_active = true
+      AND p.is_active = true
       AND p.role = 'referee'::public.user_role
   ) THEN
     RAISE EXCEPTION 'Only the appointed active main referee may approve the Match Report'
@@ -1262,6 +1312,14 @@ DECLARE
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles AS active_profile
+    WHERE active_profile.id = v_uid
+      AND active_profile.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'An active PlayPro profile is required' USING ERRCODE = '42501';
   END IF;
 
   IF NULLIF(trim(p_reason),'') IS NULL THEN
