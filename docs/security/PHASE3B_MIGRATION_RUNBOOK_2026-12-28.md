@@ -1,79 +1,106 @@
 # PlayPro Fasa 3B — migration and verification runbook
 
-Tarikh arahan: 2026-12-28  
-Project: `wxalcnpsbijxfmnzswxd` (production, confirmed by Owner)  
+Tarikh: 2026-12-28  
+Project: `wxalcnpsbijxfmnzswxd` (`playpro-platform`, production)  
 Branch: `fix/step2-frontend-backend-integration-20261228`  
-PR: #62
+PR: #62  
+Kos pembangunan tambahan: **RM0** — tiada development branch atau projek Supabase kedua dicipta.
 
-## Current status
+## Status pelaksanaan
 
-- Owner + CEO sign-off for WO-08, WO-20, WO-35, WO-37, WO-38 and Phase 2C is recorded in `docs/memory/DECISIONS.md`, `docs/memory/BACKLOG.md`, `AGENTS.md`, and `docs/memory/BOUNDARIES.md`.
-- Four additive/transactional migrations are present in this branch.
-- Public UI data paths have been moved from anonymous direct base-table reads to minimised RPCs and an explicit six-view allowlist.
-- `public/match_observer_assign.html` provides a manager screen for assigning Home/Away observers and the start/end operator.
-- The production database has only been inspected with read-only catalog/data-count queries in this work session. **No migration/DDL/DML has been applied to production.**
-- A Supabase disposable development branch is not available yet. The branch service quoted US$0.01344/hour and requires a separate cost confirmation. No paid branch has been created.
+Owner memilih pelaksanaan berperingkat terus ke projek utama; keempat-empat migration telah berjaya diterima oleh Supabase Migration API. Setiap fail dilaksanakan sebagai satu migration transaction dan direkodkan dalam migration history:
 
-## Migration order
+| Order | Git file (prefix = remote version) | Database migration name | Remote version |
+|---|---|---|---|
+| 1 | `20261228063653_match_observer_00100_foundation.sql` | `20261228000100_match_observer_foundation` | `20261228063653` |
+| 2 | `20261228063708_match_observer_00200_option_c_rpcs.sql` | `20261228000200_match_observer_option_c_rpcs` | `20261228063708` |
+| 3 | `20261228063730_match_observer_00300_public_read_models_and_security.sql` | `20261228000300_public_read_models_and_security` | `20261228063730` |
+| 4 | `20261228063829_match_observer_00400_official_result_correction_workflow.sql` | `20261228000400_official_result_correction_workflow` | `20261228063829` |
 
-Apply only to a disposable development branch first, after restoring a current production schema/data snapshot with secrets and personal data appropriately protected.
+Git file prefixes match the remote migration versions so a later `supabase db push` can recognise these migrations as already applied. The `00100`–`00400` labels remain in the filename suffixes and database migration names.
 
-1. `20261228000100_match_observer_foundation.sql`
-   - Extends the event enum.
-   - Adds `match_events.sequence` and backfills deterministic per-fixture sequence values.
-   - Adds the separate `match_admin_assignments` model; official referee roles remain in `referee_assignments`, player participation remains in `match_lineups`.
+## Data preservation check
 
-2. `20261228000200_match_observer_option_c_rpcs.sql`
-   - Adds the event-only writer and derived stats/result/standings functions.
-   - Adds `assign_match_observers()` so a league manager appoints one Home observer, one Away observer, and one start/end operator.
-   - Creates sequence, derivative, status-transition and lineup recalculation triggers.
-   - Restricts direct writes to the event ledger and derived tables.
-   - Requires two distinct team-side observers (one start/end operator), a main referee and two distinct assistant referees, with confirmed starting/substitute lineups.
+Before migration:
+- profiles: 29
+- players: 12
+- clubs: 4
+- leagues: 5
+- fixtures/events/results/player match stats/standings: 0
 
-3. `20261228000300_public_read_models_and_security.sql`
-   - Adds count-only and minimal public data/profile/stats RPCs.
-   - Removes anon privileges from all base tables and all but six approved public views.
-   - Revokes anonymous EXECUTE from legacy SECURITY DEFINER functions, pins legacy unqualified bodies to a fixed `public, pg_temp` path, and keeps new Fasa 3B functions on `search_path = ''`.
+After all four migrations:
+- profiles: 29
+- players: 12
+- clubs: 4
+- leagues: 5
+- fixtures/events/results/player match stats/standings: 0
+- observer assignments: 0
+- result correction log rows: 0
 
-4. `20261228000400_official_result_correction_workflow.sql`
-   - Adds the correction audit table.
-   - Allows only the appointed main referee or league manager to reopen an official match with a reason.
-   - Requires corrected events to be re-ended and re-ratified by the appointed main referee.
+Migration 001 backfilled `match_events.sequence`; the table had zero existing rows. No existing business records were deleted or rewritten.
 
-Each migration uses a transaction. If a migration fails before COMMIT, PostgreSQL rolls back its transactional changes. Do not attempt a blanket reverse migration after commit; restore from the verified pre-migration snapshot or apply a reviewed forward-fix migration.
+## Migration scope
 
-## Required test sequence on the development branch
+1. **00100 foundation**
+   - Extends the match event enum and adds deterministic per-fixture event sequence.
+   - Adds `match_admin_assignments` separately from official referee assignments and player lineups.
 
-1. Apply all four migrations in order.
-2. Run `supabase/tests/20261228_phase3b_security.test.sql`.
-3. Inspect the Supabase Security Advisor and compare the post-migration grants/policies with the read-only production snapshot.
-4. Test the RPC role matrix:
-   - anon: public home stats/profile/read-model RPCs only; no base table SELECT; no match/admin write RPCs.
-   - authenticated unrelated user: cannot start, record, end, finalize, correct or read another fixture's events.
-   - assigned home observer: can read assigned fixture/lineups and record only home-side events.
-   - assigned away observer: can record only away-side events.
-   - start/end operator: may call start/end only for their assignment.
-   - appointed main referee: may finalize and request an official-result correction.
-   - league admin/developer: may assign observers and administer fixtures through `assign_match_observers()`.
-5. Match lifecycle: confirm lineup, start, record goal/assist/card/substitution, resume, end, main-referee approval, standings update, event correction, re-end, re-ratification, and standings recalculation.
-6. Negative cases: duplicate observer scope, duplicate start operator, same profile covering three referee roles, unconfirmed lineup, player from wrong club, event after end, void without reason, correction of an unapproved result, and correction without a main-referee/admin identity.
-7. Verify public UI: count cards, deduplicated league picker, guest player profile, public top scorers, public standings/fixtures, and the six approved views.
+2. **00200 Option C RPCs**
+   - Adds the event-ledger writer and derived player-stat/result/standings functions.
+   - Adds manager-controlled observer assignment, start/end operator, match lifecycle, event correction and referee approval RPCs.
+   - Adds sequence, derived-data and fixture-status triggers.
+   - Removes direct client write access to the ledger and derived outputs.
+   - Requires two distinct team-side observers, one start/end operator, an active main referee and two distinct active assistant referees, with confirmed lineups.
+   - Requires the calling profile to be active.
 
-## Post-migration security invariants
+3. **00300 public read models and security**
+   - Adds count-only and minimised public data/profile/statistics RPCs.
+   - Removes anonymous privileges from public base/partitioned/foreign tables and all materialized views.
+   - Leaves anonymous SELECT on exactly six approved views: `v_standings`, `v_top_scorers`, `v_profiles_public`, `v_seasons`, `v_venues`, `v_active_suspensions`.
+   - Redacts `reason_notes` in the public suspension view while retaining its existing column contract.
+   - Removes anonymous EXECUTE from legacy SECURITY DEFINER functions; pins their search path to `public, pg_temp`. New Fasa 3B SECURITY DEFINER functions use `search_path = ''`.
 
-- The only anon view SELECT grants are: `v_standings`, `v_top_scorers`, `v_profiles_public`, `v_seasons`, `v_venues`, `v_active_suspensions`.
-- `anon` has no SELECT on `public.players`, `match_events`, `match_results`, `player_match_stats`, `standings`, audit, KYC, medical, payments or private-notification base objects.
-- The only anon-executable SECURITY DEFINER functions are the four safe public read RPCs: `get_public_home_stats`, `get_public_platform_data`, `get_player_profile(uuid)`, `get_player_public_match_stats(uuid)`.
-- All new SECURITY DEFINER Fasa 3B functions pin `search_path = ''`; the legacy functions use a fixed `public, pg_temp` path to preserve their existing unqualified object references without putting the caller temp schema first.
-- Authenticated clients cannot write directly to `match_events`, `match_results`, `player_match_stats` or `standings`.
+4. **00400 official-result correction workflow**
+   - Adds an RPC-owned correction audit log.
+   - Allows only the appointed active main referee or authorised league manager to reopen an official result with a written reason.
+   - Requires the re-ended report to be re-derived from the ledger and re-ratified by the appointed active main referee.
 
-## Production deployment gates
+## Verification completed
 
-Production apply remains blocked until:
-- A disposable development database exists and all four migrations + negative tests pass there.
-- The production truth export and baseline are generated/reconciled (WO-08).
-- The migration diff is reviewed for any object changes not listed above.
-- Vercel Preview visual smoke and authenticated Match Observer end-to-end tests pass.
-- A pre-deployment snapshot/restore point and post-deployment checks are confirmed.
+- Supabase migration history contains all four migrations, in order.
+- `supabase/tests/20261228_phase3b_security.test.sql` was executed against production. The read-only catalog/privilege DO block completed without exception.
+- Anonymous SELECT check: 0/100 base tables, 0/6 materialized views, exactly 6/48 ordinary views.
+- The six anonymous views are exactly the approved allowlist above.
+- Anonymous SECURITY DEFINER execution: exactly four public read RPCs:
+  `get_public_home_stats`, `get_public_platform_data`, `get_player_profile(uuid)`, `get_player_public_match_stats(uuid)`.
+- No anonymous access to match writer/correction RPCs or the Option C ledger/derived tables.
+- Authenticated roles have no direct INSERT on `match_events`, `match_results`, `player_match_stats`, `standings` or `match_admin_assignments`.
+- New Match Observer SECURITY DEFINER RPCs use an empty pinned search path.
+- Public home stats and public platform data smoke queries succeeded.
+- `v_active_suspensions.reason_notes` is `NULL` in the public projection.
 
-The Owner/CEO sign-off opens the governance gates, but does not turn an untested migration or preview into a verified production release.
+## Remaining verification and inherited findings
+
+The live project has no fixtures, lineups, referee appointments or match events. Therefore a real start → record → end → referee approval → correction/re-ratification lifecycle test cannot be run without creating artificial production records. No such test records were created. Authenticated browser E2E and Vercel Preview visual smoke also remain outstanding (Preview has SSO protection); no GitHub Actions workflow runs were present for this branch at inspection.
+
+Security Advisor still reports inherited items outside the tested anonymous-access boundary:
+- 32 views with owner-context/security-definer semantics. Exactly six are granted to anon; the other views have no anon SELECT grant, but authenticated-view and RLS semantics need a separate view-by-view review.
+- Six materialized views remain SELECT-able by `authenticated` roles; anon access is revoked. The application has existing readers for some of these. In particular, `mv_player_search_index` and `mv_squad_development` should receive a separate authenticated-data exposure review before wider release.
+- 81 legacy SECURITY DEFINER functions remain executable by authenticated roles under their pre-existing grants; their search paths are pinned, but their per-function authorization logic needs a separate review.
+- `update_updated_at()` and `compute_match_rating(...)` are SECURITY INVOKER functions with unset search paths (Advisor warning); they are not SECURITY DEFINER functions.
+- RLS-without-policy INFO findings include `match_result_correction_log`, which is intentional: client privileges are revoked and access is through approved RPCs. Two other tables (`certified_assessors`, `master_benchmarks`) are pre-existing.
+- Leaked password protection is disabled in Auth settings; it is not changed by these migrations.
+
+These inherited findings do not invalidate the passing anonymous-access test, but they must not be described as fully resolved.
+
+## Operational notes
+
+- No paid development branch or second project was created; no new Supabase branch/project costs were incurred.
+- All four migration operations returned success and are recorded in the remote migration history.
+- This rollout did not produce a destructive rollback. Do not attempt a blanket reverse migration after commit; use a reviewed forward-fix or restore from a verified backup.
+- A pre-migration backup/restore rehearsal and reconciliation of the complete production schema baseline (WO-08) remain outstanding.
+- No match fixtures or artificial player/result data were seeded in production.
+
+## Release gate
+
+The four schema migrations and the catalog/privilege test have passed on the target production project. PR #62 may be marked Ready for Review for human review; it is **not** a claim that full match lifecycle E2E, visual smoke, inherited Advisor findings or baseline/restore verification are complete. Do not merge until reviewers explicitly accept those residual risks and required UI tests are completed.
