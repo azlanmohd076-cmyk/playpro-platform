@@ -56,8 +56,32 @@ BEGIN
      OR has_table_privilege('authenticated','public.player_match_stats','DELETE')
      OR has_table_privilege('authenticated','public.standings','INSERT')
      OR has_table_privilege('authenticated','public.standings','UPDATE')
-     OR has_table_privilege('authenticated','public.standings','DELETE') THEN
-    RAISE EXCEPTION 'authenticated retains a direct write privilege on Option C ledger/derived tables';
+     OR has_table_privilege('authenticated','public.standings','DELETE')
+     OR has_table_privilege('authenticated','public.match_events','TRUNCATE')
+     OR has_table_privilege('authenticated','public.match_results','TRUNCATE')
+     OR has_table_privilege('authenticated','public.player_match_stats','TRUNCATE')
+     OR has_table_privilege('authenticated','public.standings','TRUNCATE')
+     OR has_table_privilege('authenticated','public.match_events','REFERENCES')
+     OR has_table_privilege('authenticated','public.match_events','TRIGGER') THEN
+    RAISE EXCEPTION 'authenticated retains a direct write/DDL privilege on Option C ledger/derived tables';
+  END IF;
+
+  IF has_table_privilege('anon','public.match_admin_assignments','SELECT')
+     OR has_table_privilege('authenticated','public.match_admin_assignments','INSERT')
+     OR has_table_privilege('authenticated','public.match_admin_assignments','UPDATE')
+     OR has_table_privilege('authenticated','public.match_admin_assignments','DELETE')
+     OR has_table_privilege('authenticated','public.match_admin_assignments','TRUNCATE') THEN
+    RAISE EXCEPTION 'Match Observer assignments are not RPC-owned';
+  END IF;
+
+  SELECT COUNT(*) INTO v_count
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE n.nspname='public'
+    AND c.relkind IN ('r','p')
+    AND has_table_privilege('anon',c.oid,'SELECT');
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'anon can still SELECT from % public base tables',v_count;
   END IF;
 
   -- Only these narrowly-scoped, read-only public RPCs may be executed by anon.
