@@ -1047,8 +1047,9 @@ const MatchRepo = {
     const { data, error } = await SB
       .from('match_lineups')
       .select(`
-        id, role, jersey_number, position_played, position_slot, lineup_order,
-        is_captain, is_vice_captain, formation,
+        id, fixture_id, club_id, player_id, role, jersey_number,
+        position_played, position_slot, lineup_order, is_captain,
+        is_vice_captain, formation, confirmed_by, confirmed_at,
         players(id, full_name, preferred_name, position)
       `)
       .eq('fixture_id', fixtureId)
