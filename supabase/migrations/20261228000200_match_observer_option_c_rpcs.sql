@@ -702,6 +702,23 @@ BEGIN
     RAISE EXCEPTION 'The appointed main referee and two assistant referees must be active before kick-off';
   END IF;
 
+  IF (
+    SELECT COUNT(DISTINCT r.profile_id)
+    FROM public.referee_assignments AS ra
+    JOIN public.referees AS r ON r.id = ra.referee_id
+    JOIN public.profiles AS p ON p.id = r.profile_id
+    WHERE ra.fixture_id = p_fixture_id
+      AND ra.role IN (
+        'main_referee'::public.fixture_official_role,
+        'assistant_referee_1'::public.fixture_official_role,
+        'assistant_referee_2'::public.fixture_official_role
+      )
+      AND r.is_active = true
+      AND p.role = 'referee'::public.user_role
+  ) <> 3 THEN
+    RAISE EXCEPTION 'Main referee and both assistant referees must be three distinct active profiles';
+  END IF;
+
   IF NOT EXISTS (
     SELECT 1 FROM public.match_lineups AS ml
     WHERE ml.fixture_id = p_fixture_id
@@ -821,8 +838,19 @@ BEGIN
     RAISE EXCEPTION 'Events can only be recorded while the match is in progress';
   END IF;
 
-  IF p_club_id NOT IN (v_fixture.home_club_id,v_fixture.away_club_id) THEN
+  IF p_club_id IS NULL OR p_club_id NOT IN (v_fixture.home_club_id,v_fixture.away_club_id) THEN
     RAISE EXCEPTION 'Event club must be one of the two fixture clubs' USING ERRCODE = '22023';
+  END IF;
+
+  IF p_player_id IS NULL THEN
+    RAISE EXCEPTION 'Every match event must be attributed to a player in the official lineup'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF p_event_type = 'substitution_on'::public.match_event_type
+     AND p_secondary_player_id IS NULL THEN
+    RAISE EXCEPTION 'A substitution event must include the player leaving the field'
+      USING ERRCODE = '22023';
   END IF;
 
   v_is_admin := public.match_is_admin_for_fixture(p_fixture_id);
