@@ -216,6 +216,18 @@ begin
     raise exception 'Audit trigger does not redact identity/medical values in future snapshots';
   end if;
 
+  if has_column_privilege('authenticated','public.players','injury_risk_level','select') then
+    raise exception 'players.injury_risk_level is still directly selectable';
+  end if;
+  select qual into v_qual from pg_policies
+  where schemaname='public' and tablename='profiles'
+    and policyname='profiles: read own or developer' and cmd='SELECT';
+  if v_qual is null or position('auth.uid()' in v_qual)=0
+     or position('developer' in v_qual)=0
+     or has_table_privilege('anon','public.profiles','select') then
+    raise exception 'Profile identity row access is not owner/Developer scoped';
+  end if;
+
   -- Both document buckets remain private; legacy unrestricted Storage policies are absent.
   if exists(select 1 from storage.buckets where id in ('player-ic-documents','payment-receipts') and public=true) then
     raise exception 'A sensitive document/receipt bucket is public';
