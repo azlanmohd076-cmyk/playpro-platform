@@ -533,6 +533,8 @@ const ObserverDI = {
       MatchRepo.events(this.fixtureId)
     ]);
     this.fixture=fixture;this.homeLineup=homeLineup||[];this.awayLineup=awayLineup||[];
+    this.started=['in_progress','completed','official'].includes(fixture.status);
+    this.ended=['completed','official'].includes(fixture.status);
     return {
       fixture,homeLineup:this.homeLineup,awayLineup:this.awayLineup,
       events:(events||[]).filter(event=>!event.isCancelled),
@@ -579,6 +581,16 @@ const ObserverDI = {
   async finalise(){
     if(!this.fixtureId||!this.ended)throw new Error('Laporan belum ditamatkan oleh operator.');
     const {data,error}=await SB.rpc('finalize_match',{p_fixture_id:this.fixtureId});
+    if(error)throw error;return data||{ok:true};
+  },
+  async assign(homeObserverId,awayObserverId,startOperatorId){
+    if(!this.fixtureId)throw new Error('Fixture belum dipilih.');
+    const {data,error}=await SB.rpc('assign_match_observers',{
+      p_fixture_id:this.fixtureId,
+      p_home_observer_id:homeObserverId,
+      p_away_observer_id:awayObserverId,
+      p_start_operator_id:startOperatorId
+    });
     if(error)throw error;return data||{ok:true};
   },
   async requestCorrection(reason){
