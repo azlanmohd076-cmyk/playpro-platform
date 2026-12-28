@@ -3020,20 +3020,8 @@ async function routeAuthenticatedUser(user){
     if(profileError) throw profileError;
     const role=profile?.role;
     if(!profile||!role){ showOnboarding(); return; }
-    if(role==='coach'){
-      if(!window.location.pathname.endsWith('/coach_profile_v2.html')){
-        window.location.assign('/coach_profile_v2.html');
-      }
-      return;
-    }
-    if(role==='club_owner'||role==='club_admin'){
-      if(!window.location.pathname.endsWith('/club.html')) window.location.assign('/club.html');
-      return;
-    }
-    if(role==='organizer'){
-      if(!window.location.pathname.endsWith('/organizer_profile.html')) window.location.assign('/organizer_profile.html');
-      return;
-    }
+    // Role determines permissions and UI, not the page a signed-in user must visit.
+    // Only an explicit role selected during signup (handled above) may choose a first destination.
     if(role==='player'){
       const{data:player,error:playerError}=await window.SB.from('players').select('id').eq('profile_id',user.id).maybeSingle();
       if(playerError) throw playerError;
