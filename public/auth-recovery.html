@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07140e">
+  <title>PlayPro — Tetapkan Kata Laluan Baharu</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="/js/supabase.js"></script>
+  <style>
+    :root{color-scheme:dark;--bg:#07140e;--panel:#102019;--line:#294237;--green:#00d4aa;--text:#eef8f2;--muted:#9ab0a3;--red:#ffb8b8}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:18px;background:radial-gradient(circle at 50% -15%,#17472f 0,#07140e 58%);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+    main{width:min(480px,100%);background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:25px;box-shadow:0 14px 50px #0004}
+    .brand{color:var(--green);font-weight:950;font-size:22px;margin-bottom:8px}
+    h1{font-size:22px;margin:0 0 8px}
+    p{color:var(--muted);font-size:13px;margin:8px 0 18px}
+    label{display:block;font-size:11px;font-weight:800;color:var(--green);margin:14px 0}
+    input{display:block;width:100%;margin-top:5px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#07140e;color:var(--text);font:inherit}
+    button,a.button{display:inline-flex;justify-content:center;align-items:center;width:100%;margin-top:10px;padding:12px 15px;border:0;border-radius:10px;background:var(--green);color:#00140d;text-decoration:none;font:inherit;font-size:13px;font-weight:900;cursor:pointer}
+    button:disabled{opacity:.55;cursor:not-allowed}
+    .notice{margin-top:15px;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:13px;white-space:pre-wrap}
+    .notice.error{border-color:#ef444466;color:var(--red);background:#ef444412}
+    .notice.ok{border-color:#00d4aa66;color:#a3f7df;background:#00d4aa10}
+    .hidden{display:none!important}
+  </style>
+</head>
+<body>
+<main>
+  <div class="brand">PlayPro</div>
+  <h1>Tetapkan kata laluan baharu</h1>
+  <p>Gunakan pautan pemulihan yang dihantar oleh PlayPro. Kata laluan baharu akan digunakan untuk log masuk selepas selesai.</p>
+  <div id="checking">Mengesahkan pautan pemulihan…</div>
+  <form id="recoveryForm" class="hidden">
+    <label>KATA LALUAN BAHARU
+      <input id="newPassword" type="password" autocomplete="new-password" minlength="8" required>
+    </label>
+    <label>ULANG KATA LALUAN
+      <input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" required>
+    </label>
+    <button id="saveButton" type="submit">Simpan kata laluan baharu</button>
+  </form>
+  <div id="statusMessage" class="notice hidden" role="status" aria-live="polite"></div>
+  <a id="backButton" class="button hidden" href="/?login=1">Kembali ke log masuk</a>
+</main>
+<script>
+'use strict';
+const client=window.SB;
+const byId=id=>document.getElementById(id);
+const params=new URLSearchParams(window.location.search);
+const hashParams=new URLSearchParams(window.location.hash.replace(/^#/,''));
+const hasRecoveryMarker=params.has('code')||hashParams.get('type')==='recovery';
+let recoveryReady=false;
+function showStatus(message,type='error'){
+  const node=byId('statusMessage');
+  node.textContent=message;
+  node.className='notice '+type;
+  node.classList.remove('hidden');
+}
+function revealRecoveryForm(){
+  recoveryReady=true;
+  byId('checking').classList.add('hidden');
+  byId('recoveryForm').classList.remove('hidden');
+  byId('backButton').classList.add('hidden');
+}
+function showInvalidLink(message){
+  byId('checking').classList.add('hidden');
+  byId('recoveryForm').classList.add('hidden');
+  showStatus(message,'error');
+  byId('backButton').classList.remove('hidden');
+}
+if(!client?.auth||typeof client.auth.updateUser!=='function'){
+  showInvalidLink('Komponen keselamatan PlayPro tidak tersedia. Muat semula halaman atau cuba kemudian.');
+}else{
+  client.auth.onAuthStateChange((event,session)=>{
+    if(event==='PASSWORD_RECOVERY'&&session) revealRecoveryForm();
+  });
+  (async()=>{
+    try{
+      const {data,error}=await client.auth.getSession();
+      if(error) throw error;
+      if(data?.session&&hasRecoveryMarker){
+        revealRecoveryForm();
+      }else if(!recoveryReady){
+        showInvalidLink('Pautan pemulihan tidak sah, telah digunakan, atau sudah tamat tempoh. Minta pautan baharu daripada halaman log masuk.');
+      }
+    }catch(error){
+      console.error('[PlayPro] recovery session validation failed:',error);
+      showInvalidLink('Pautan pemulihan tidak dapat disahkan. Minta pautan baharu dan cuba semula.');
+    }
+  })();
+}
+byId('recoveryForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(!recoveryReady){
+    showStatus('Sesi pemulihan belum disahkan. Minta pautan baharu.');
+    return;
+  }
+  const password=byId('newPassword').value;
+  const confirmation=byId('confirmPassword').value;
+  if(password.length<8){
+    showStatus('Kata laluan mestilah sekurang-kurangnya 8 aksara.');
+    return;
+  }
+  if(password!==confirmation){
+    showStatus('Kedua-dua kata laluan tidak sepadan.');
+    return;
+  }
+  const button=byId('saveButton');
+  button.disabled=true;
+  button.textContent='Menyimpan…';
+  try{
+    const {error}=await client.auth.updateUser({password});
+    if(error) throw error;
+    showStatus('Kata laluan berjaya dikemas kini. Anda akan dibawa kembali ke halaman log masuk.','ok');
+    byId('recoveryForm').classList.add('hidden');
+    try{await client.auth.signOut({scope:'local'});}catch(ignore){}
+    window.setTimeout(()=>window.location.assign('/?login=1&password=updated'),900);
+  }catch(error){
+    console.error('[PlayPro] password update failed:',error);
+    const message=String(error?.message||'');
+    showStatus(/weak password|password should be/i.test(message)
+      ?'Kata laluan tidak memenuhi syarat keselamatan. Gunakan kata laluan yang lebih kukuh.'
+      :'Kata laluan tidak dapat dikemas kini. Pautan mungkin telah tamat tempoh; minta pautan pemulihan baharu.');
+    button.disabled=false;
+    button.textContent='Simpan kata laluan baharu';
+  }
+});
+</script>
+</body>
+</html>

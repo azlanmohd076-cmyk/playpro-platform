@@ -42,15 +42,22 @@ if (!SB) {
     maybeSingle: async () => ({ data: null, error: null }), single: async () => ({ data: null, error: null }),
     then: (resolve) => resolve({ data: [], error: null }),
   });
+  const clientUnavailable=()=>({
+    message:'Supabase JavaScript SDK tidak tersedia. Periksa sambungan rangkaian dan muat semula halaman.',
+    code:'client_not_ready'
+  });
   SB = {
-    from: emptyQuery, rpc: async () => ({ data: null, error: null }),
+    from: emptyQuery, rpc: async () => ({ data: null, error: clientUnavailable() }),
     auth: {
-      getSession: async () => ({ data: { session: null }, error: null }),
-      getUser: async () => ({ data: { user: null }, error: null }),
+      getSession: async () => ({ data: { session: null }, error: clientUnavailable() }),
+      getUser: async () => ({ data: { user: null }, error: clientUnavailable() }),
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
-      signInWithPassword: async () => ({ data: { session: null, user: null }, error: null }),
-      signUp: async () => ({ data: { session: null, user: null }, error: null }),
-      signOut: async () => ({ error: null }),
+      signInWithPassword: async () => ({ data: { session: null, user: null }, error: clientUnavailable() }),
+      signInWithOAuth: async () => ({ data: { url: null }, error: clientUnavailable() }),
+      resetPasswordForEmail: async () => ({ data: null, error: clientUnavailable() }),
+      updateUser: async () => ({ data: { user: null }, error: clientUnavailable() }),
+      signUp: async () => ({ data: { session: null, user: null }, error: clientUnavailable() }),
+      signOut: async () => ({ error: clientUnavailable() }),
     },
   };
 }
