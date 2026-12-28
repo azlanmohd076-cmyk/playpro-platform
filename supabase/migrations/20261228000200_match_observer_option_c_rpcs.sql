@@ -621,6 +621,114 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.assign_match_observers(
+  p_fixture_id uuid,
+  p_home_observer_id uuid,
+  p_away_observer_id uuid,
+  p_start_operator_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_uid uuid := (SELECT auth.uid());
+  v_fixture public.fixtures%ROWTYPE;
+  v_home_assignment uuid;
+  v_away_assignment uuid;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT * INTO v_fixture
+  FROM public.fixtures AS f
+  WHERE f.id = p_fixture_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Fixture not found' USING ERRCODE = '02000';
+  END IF;
+
+  IF NOT public.match_is_admin_for_fixture(p_fixture_id) THEN
+    RAISE EXCEPTION 'Only the league manager or developer may assign Match Observers'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF v_fixture.status <> 'scheduled'::public.fixture_status THEN
+    RAISE EXCEPTION 'Observers can only be appointed before the match starts';
+  END IF;
+
+  IF p_home_observer_id IS NULL
+     OR p_away_observer_id IS NULL
+     OR p_home_observer_id = p_away_observer_id
+     OR p_start_operator_id IS NULL
+     OR p_start_operator_id NOT IN (p_home_observer_id,p_away_observer_id) THEN
+    RAISE EXCEPTION 'Two distinct observers are required, with one appointed as start/end operator'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles AS p
+    WHERE p.id = p_home_observer_id AND p.is_active = true
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.profiles AS p
+    WHERE p.id = p_away_observer_id AND p.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'Both appointed observers must have active PlayPro profiles'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.referee_assignments AS ra
+    JOIN public.referees AS r ON r.id = ra.referee_id
+    WHERE ra.fixture_id = p_fixture_id
+      AND r.profile_id IN (p_home_observer_id,p_away_observer_id)
+      AND r.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'A match official cannot also be one of the two team-side observers'
+      USING ERRCODE = '22023';
+  END IF;
+
+  UPDATE public.match_admin_assignments
+  SET status = 'revoked',
+      updated_at = now()
+  WHERE fixture_id = p_fixture_id
+    AND status <> 'revoked';
+
+  INSERT INTO public.match_admin_assignments (
+    fixture_id,profile_id,scope_club_id,is_start_operator,status,assigned_by,assigned_at
+  )
+  VALUES (
+    p_fixture_id,p_home_observer_id,v_fixture.home_club_id,
+    p_start_operator_id=p_home_observer_id,'assigned',v_uid,now()
+  )
+  RETURNING id INTO v_home_assignment;
+
+  INSERT INTO public.match_admin_assignments (
+    fixture_id,profile_id,scope_club_id,is_start_operator,status,assigned_by,assigned_at
+  )
+  VALUES (
+    p_fixture_id,p_away_observer_id,v_fixture.away_club_id,
+    p_start_operator_id=p_away_observer_id,'assigned',v_uid,now()
+  )
+  RETURNING id INTO v_away_assignment;
+
+  RETURN jsonb_build_object(
+    'ok',true,
+    'fixture_id',p_fixture_id,
+    'home_observer_assignment_id',v_home_assignment,
+    'away_observer_assignment_id',v_away_assignment,
+    'start_operator_id',p_start_operator_id
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.assign_match_observers(uuid,uuid,uuid,uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.assign_match_observers(uuid,uuid,uuid,uuid) TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.start_match(p_fixture_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
