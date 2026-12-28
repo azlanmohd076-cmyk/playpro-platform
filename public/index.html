@@ -2947,7 +2947,7 @@ async function loadPublicPortal(){
         const name=String(league.name||'Liga').trim().replace(/\s+/g,' ');
         const season=String(league.season||'').trim();
         const label=season&&!name.toLowerCase().includes(season.toLowerCase())?name+' · '+season:name;
-        const key=label.toLocaleLowerCase('ms-MY');
+        const key=name.toLocaleLowerCase('ms-MY');
         if(!seen.has(key)){seen.add(key);choices.push({id:league.id,label});}
       });
       while(filter.options.length>1)filter.remove(1);
@@ -4687,13 +4687,22 @@ async function viewPlayerProfile(elOrId){
       verification_status:null,
       kyc_status:null,
       profile_visibility:'public',
-      clubs:raw.club_name?{name:raw.club_name}:null,
+      club_name:raw.club_name||null,
+      club_logo_url:raw.club_logo_url||null,
+      clubs:raw.club_name?{name:raw.club_name,logo_url:raw.club_logo_url||null}:null,
       attributes:result.attributes||{},
       dna_overall:raw.dna_overall??null,
       dna_technical:raw.dna_technical??null,
       dna_physical:raw.dna_physical??null,
       dna_mental:raw.dna_mental??null,
       dna_tactical:raw.dna_tactical??null,
+      dna_goalkeeper:raw.dna_goalkeeper??null,
+      dna_band:raw.dna_band??null,
+      potential_score:raw.potential_score??null,
+      potential_category:raw.potential_category??null,
+      follower_count:raw.follower_count??0,
+      share_url_slug:raw.share_url_slug||null,
+      stats:{apps:0,minutes:0,goals:0,assists:0,yellows:0,reds:0},
       isRestricted:false
     };
     window._viewingOtherPlayer=p;
