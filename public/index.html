@@ -4810,21 +4810,22 @@ async function loadAttr2ForOther(pid){
 
 async function loadStats2Other(pid){
   try{
-    var{data}=await window.SB.from('player_match_stats')
-      .select('goals,assists,yellow_cards,red_cards,minutes_played')
-      .eq('player_id',pid).limit(200);
-    if(!data||!data.length){buildSeasonChart2(0,0,0);return;}
-    var sum=function(a,k){return a.reduce(function(t,r){return t+(r[k]||0);},0);};
-    var apps=data.length,mins=sum(data,'minutes_played'),goals=sum(data,'goals'),ast=sum(data,'assists'),yk=sum(data,'yellow_cards'),rk=sum(data,'red_cards');
-    var el;
-    el=document.getElementById('s2-apps');if(el)el.textContent=apps;
-    el=document.getElementById('s2-mins');if(el)el.textContent=mins||0;
-    el=document.getElementById('s2-goals');if(el)el.textContent=goals;
-    el=document.getElementById('s2-ast');if(el)el.textContent=ast;
-    el=document.getElementById('s2-yk');if(el)el.textContent=yk;
-    el=document.getElementById('s2-rk');if(el)el.textContent=rk;
+    const {data,error}=await window.SB.rpc('get_player_public_match_stats',{p_player_id:pid});
+    if(error)throw error;
+    const stats=Array.isArray(data)?data[0]:data;
+    if(!stats||stats.ok!==true){
+      buildSeasonChart2(0,0,0);
+      return;
+    }
+    const apps=Number(stats.apps||0),mins=Number(stats.minutes||0),goals=Number(stats.goals||0);
+    const ast=Number(stats.assists||0),yk=Number(stats.yellowCards||0),rk=Number(stats.redCards||0);
+    const values={'s2-apps':apps,'s2-mins':mins,'s2-goals':goals,'s2-ast':ast,'s2-yk':yk,'s2-rk':rk};
+    Object.entries(values).forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.textContent=String(value);});
     buildSeasonChart2(apps,goals,ast);
-  }catch(e){buildSeasonChart2(0,0,0);}
+  }catch(error){
+    console.error('[PlayPro] Public player statistics unavailable:',error);
+    buildSeasonChart2(0,0,0);
+  }
 }
 
 
