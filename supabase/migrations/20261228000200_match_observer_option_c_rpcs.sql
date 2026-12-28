@@ -705,6 +705,14 @@ BEGIN
     p_fixture_id,p_home_observer_id,v_fixture.home_club_id,
     p_start_operator_id=p_home_observer_id,'assigned',v_uid,now()
   )
+  ON CONFLICT (fixture_id,profile_id) DO UPDATE SET
+    scope_club_id = EXCLUDED.scope_club_id,
+    is_start_operator = EXCLUDED.is_start_operator,
+    status = 'assigned',
+    assigned_by = EXCLUDED.assigned_by,
+    assigned_at = now(),
+    accepted_at = NULL,
+    updated_at = now()
   RETURNING id INTO v_home_assignment;
 
   INSERT INTO public.match_admin_assignments (
@@ -714,6 +722,14 @@ BEGIN
     p_fixture_id,p_away_observer_id,v_fixture.away_club_id,
     p_start_operator_id=p_away_observer_id,'assigned',v_uid,now()
   )
+  ON CONFLICT (fixture_id,profile_id) DO UPDATE SET
+    scope_club_id = EXCLUDED.scope_club_id,
+    is_start_operator = EXCLUDED.is_start_operator,
+    status = 'assigned',
+    assigned_by = EXCLUDED.assigned_by,
+    assigned_at = now(),
+    accepted_at = NULL,
+    updated_at = now()
   RETURNING id INTO v_away_assignment;
 
   RETURN jsonb_build_object(
