@@ -2915,6 +2915,19 @@ var _tempCustomPhotoBase64 = null;
 let _u=null,_lang=localStorage.getItem('pp_lang')||'ms',_tab='home',_pd=null;
 
 function publicEscape(value){return String(value??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));}
+async function getPublicPlatformData(forceRefresh){
+  if(!window.SB||typeof window.SB.rpc!=='function') throw new Error('Sambungan data awam tidak tersedia');
+  if(!window.__playproPublicDataPromise||forceRefresh){
+    window.__playproPublicDataPromise=window.SB.rpc('get_public_platform_data').then(function(result){
+      if(result.error) throw result.error;
+      return result.data||{};
+    }).catch(function(error){
+      window.__playproPublicDataPromise=null;
+      throw error;
+    });
+  }
+  return window.__playproPublicDataPromise;
+}
 function publicDate(value){if(!value)return 'Tarikh belum ditetapkan';return new Intl.DateTimeFormat('ms-MY',{day:'numeric',month:'short',year:'numeric'}).format(new Date(value));}
 function publicClub(row,side){const c=row?.[side+'_club'];return c?.name||row?.[side+'_club_name']||'TBA';}
 function publicBlock(id,message='Tiada rekod awam tersedia'){const el=document.getElementById(id);if(el)el.innerHTML='<div class="public-empty">'+publicEscape(message)+'</div>';}
@@ -2922,40 +2935,56 @@ async function loadPublicPortal(){
   const ids=['public-standings','public-fixtures','public-scorers','public-suspensions'];
   ids.forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='<div class="public-loading">Memuatkan data…</div>';});
   try{
-    const leagues=await LeagueRepo.all('active');
+    const publicData=await getPublicPlatformData();
+    const leagues=Array.isArray(publicData.leagues)?publicData.leagues:[];
+    const allFixtures=Array.isArray(publicData.fixtures)?publicData.fixtures:[];
     const filter=document.getElementById('public-league-filter');
     if(filter){
       const previousValue=filter.value;
-      const seenLabels=new Set();
-      const uniqueLeagues=[];
+      const seen=new Set();
+      const choices=[];
       leagues.forEach(league=>{
         const name=String(league.name||'Liga').trim().replace(/\s+/g,' ');
         const season=String(league.season||'').trim();
-        const label=season && !name.toLowerCase().includes(season.toLowerCase())
-          ? name+' · '+season
-          : name;
-        const key=label.toLowerCase();
-        if(!seenLabels.has(key)){
-          seenLabels.add(key);
-          uniqueLeagues.push({id:league.id,label});
-        }
+        const label=season&&!name.toLowerCase().includes(season.toLowerCase())?name+' · '+season:name;
+        const key=label.toLocaleLowerCase('ms-MY');
+        if(!seen.has(key)){seen.add(key);choices.push({id:league.id,label});}
       });
       while(filter.options.length>1)filter.remove(1);
-      uniqueLeagues.forEach(league=>filter.add(new Option(league.label,league.id)));
-      filter.value=previousValue && uniqueLeagues.some(league=>league.id===previousValue)
-        ? previousValue
-        : '';
+      choices.forEach(item=>filter.add(new Option(item.label,item.id)));
+      filter.value=previousValue&&choices.some(item=>item.id===previousValue)?previousValue:'';
     }
     const leagueId=filter?.value||null;
-    const [standings,fixtures,scorers,suspensions]=await Promise.all([PublicRepo.standings(leagueId),PublicRepo.fixtures(leagueId),PublicRepo.topScorers(leagueId),PublicRepo.suspensions()]);
+    const fixtures=allFixtures.filter(f=>!leagueId||f.leagueId===leagueId);
+    const [standings,scorers,suspensions]=await Promise.all([
+      PublicRepo.standings(leagueId),
+      PublicRepo.topScorers(leagueId,10),
+      PublicRepo.suspensions(20)
+    ]);
     const s=document.getElementById('public-standings');
-    s.innerHTML=standings.length?'<table class="public-table"><thead><tr><th>Kelab</th><th>P</th><th>GD</th><th>Mata</th></tr></thead><tbody>'+standings.map((r,i)=>'<tr><td><span class="public-team"><span class="public-rank">'+(r.position||i+1)+'</span>'+publicEscape(r.clubName||r.clubs?.name||r.teamName||'Kelab')+'</span></td><td>'+Number(r.played||0)+'</td><td>'+Number(r.goalDifference||r.goal_difference||0)+'</td><td><strong>'+Number(r.points||0)+'</strong></td></tr>').join('')+'</tbody></table>':'<div class="public-empty">Tiada kedudukan tersedia</div>';
+    if(s)s.innerHTML=standings.length
+      ?'<table class="public-table"><thead><tr><th>Kelab</th><th>P</th><th>GD</th><th>Mata</th></tr></thead><tbody>'+
+        standings.map((r,i)=>'<tr><td><span class="public-team"><span class="public-rank">'+(r.position||i+1)+'</span>'+publicEscape(r.clubName||'Kelab')+'</span></td><td>'+Number(r.played||0)+'</td><td>'+Number(r.goalDifference||0)+'</td><td><strong>'+Number(r.points||0)+'</strong></td></tr>').join('')+
+        '</tbody></table>'
+      :'<div class="public-empty">Tiada kedudukan tersedia</div>';
     const f=document.getElementById('public-fixtures');
-    f.innerHTML=fixtures.length?fixtures.map(r=>'<div class="public-row"><div class="public-row-main"><div class="public-row-title">'+publicEscape(publicClub(r,'home')+' — '+publicClub(r,'away'))+'</div><div class="public-row-meta">'+publicDate(r.matchDate)+' · '+publicEscape(r.venue||'Venue TBA')+'</div></div><div class="public-score">'+(r.matchResults?.[0]?Number(r.matchResults[0].homeGoals)+' — '+Number(r.matchResults[0].awayGoals):'vs')+'</div></div>').join(''):'<div class="public-empty">Tiada jadual atau keputusan</div>';
-    const t=document.getElementById('public-scorers');t.innerHTML=scorers.length?scorers.map((r,i)=>'<div class="public-row"><span class="public-rank">'+(i+1)+'</span><div class="public-row-main"><div class="public-row-title">'+publicEscape(r.displayName||r.fullName||r.playerName||'Pemain')+'</div><div class="public-row-meta">'+publicEscape(r.clubName||'Kelab')+'</div></div><strong class="public-score">'+Number(r.totalGoals??r.total_goals??0)+' gol</strong></div>').join(''):'<div class="public-empty">Tiada penjaring direkodkan</div>';
-    const x=document.getElementById('public-suspensions');x.innerHTML=suspensions.length?suspensions.map(r=>'<div class="public-row"><div class="public-row-main"><div class="public-row-title">'+publicEscape(r.playerName||r.displayName||r.fullName||r.players?.fullName||'Pemain')+'</div><div class="public-row-meta">'+publicEscape(r.clubName||r.reason||r.reasonNotes||'Penggantungan aktif')+'</div></div><span class="public-live">AKTIF</span></div>').join(''):'<div class="public-empty">Tiada penggantungan aktif</div>';
-  }catch(error){console.error('[v0] Public portal load failed',error);ids.forEach(id=>publicBlock(id,'Data belum dapat dimuatkan'));}
+    if(f)f.innerHTML=fixtures.length?fixtures.slice(0,30).map(r=>{
+      const result=Array.isArray(r.matchResults)?r.matchResults[0]:null;
+      return '<div class="public-row"><div class="public-row-main"><div class="public-row-title">'+
+        publicEscape((r.homeClub?.name||'TBA')+' — '+(r.awayClub?.name||'TBA'))+
+        '</div><div class="public-row-meta">'+publicDate(r.matchDate)+' · '+publicEscape(r.venue||'Venue TBA')+
+        '</div></div><div class="public-score">'+(result?Number(result.homeGoals)+' — '+Number(result.awayGoals):'vs')+'</div></div>';
+    }).join(''):'<div class="public-empty">Tiada jadual atau keputusan</div>';
+    const t=document.getElementById('public-scorers');
+    if(t)t.innerHTML=scorers.length?scorers.map((r,i)=>'<div class="public-row"><span class="public-rank">'+(i+1)+'</span><div class="public-row-main"><div class="public-row-title">'+publicEscape(r.fullName||'Pemain')+'</div><div class="public-row-meta">'+publicEscape(r.clubName||'Kelab')+'</div></div><strong class="public-score">'+Number(r.totalGoals||0)+' gol</strong></div>').join(''):'<div class="public-empty">Tiada penjaring direkodkan</div>';
+    const x=document.getElementById('public-suspensions');
+    if(x)x.innerHTML=suspensions.length?suspensions.map(r=>'<div class="public-row"><div class="public-row-main"><div class="public-row-title">'+publicEscape(r.playerName||'Pemain')+'</div><div class="public-row-meta">'+publicEscape(r.clubName||'Kelab')+'</div></div><span class="public-live">AKTIF</span></div>').join(''):'<div class="public-empty">Tiada penggantungan aktif</div>';
+  }catch(error){
+    console.error('[PlayPro] Public portal load failed',error);
+    ids.forEach(id=>publicBlock(id,'Data belum dapat dimuatkan'));
+  }
 }
+
 window.updateLencanaNotif = function updateLencanaNotif(){
   const badge=document.getElementById('ndot');
   if(!badge)return;
@@ -4483,41 +4512,35 @@ function buildSeasonChart2(apps,goals,ast){
 }
 
 async function loadLB(){
-  const el=document.getElementById('pp-lb');if(!el)return;
+  const el=document.getElementById('pp-lb');
+  if(!el)return;
   try{
-    const{data}=await window.SB.from('players')
-      .select('id,full_name,preferred_name,position,best_position,dna_overall,dna_band,passport_frame,clubs(name)')
-      .not('dna_overall','is',null).eq('is_active',true)
-      .order('dna_overall',{ascending:false,nullsFirst:false}).limit(8);
-    if(!data||!data.length){el.innerHTML='<div style="text-align:center;padding:1rem;color:var(--mute);font-size:.75rem">Tiada data pemain lagi</div>';return;}
-    
-    el.innerHTML='';
-    data.forEach((p,i)=>{
-      const lv=dnaLevel2(p.dna_overall||0);
-      const pos=p.best_position||p.position||'';
-      const medals=['🥇','🥈','🥉'];
-      const div=document.createElement('div');
-      div.style.cssText='display:flex;align-items:center;gap:.7rem;padding:.65rem .85rem;background:var(--card);border:1px solid var(--bdr);border-radius:10px;margin-bottom:.42rem;box-shadow:var(--sh);cursor:pointer;transition:.15s';
-      div.innerHTML=`
-        <span style="font-size:.95rem;width:26px;text-align:center">${medals[i]||i+1}</span>
-        <div style="width:34px;height:34px;border-radius:9px;border:2px solid ${lv.color};background:linear-gradient(135deg,var(--g),var(--g3));display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:.85rem">${(p.preferred_name||p.full_name||'?')[0]}</div>
-        <div style="flex:1;min-width:0">
-          <div style="font-size:.78rem;font-weight:700;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.preferred_name||p.full_name||'—'}</div>
-          <div style="font-size:.6rem;color:var(--mute)">${posCode2(pos)} · ${p.clubs?.name||'—'}</div>
-        </div>
-        <div style="text-align:right">
-          <div style="font-size:1rem;font-weight:900;color:${lv.color}">${p.dna_overall||'—'}</div>
-          <div style="font-size:.52rem;font-weight:700;color:${lv.color}">${p.dna_band||'—'}</div>
-        </div>`;
-      div.addEventListener('mouseover',()=>div.style.background='var(--bg3)');
-      div.addEventListener('mouseout',()=>div.style.background='var(--card)');
-      div.addEventListener('click',()=>{
-        toast('🔍 Loading '+p.preferred_name+'...');
-        viewPlayerProfile(p.id);
-      });
-      el.appendChild(div);
+    const publicData=await getPublicPlatformData();
+    const rows=(publicData.players||[]).filter(p=>p.dnaOverall!==null&&p.dnaOverall!==undefined)
+      .sort((a,b)=>Number(b.dnaOverall||0)-Number(a.dnaOverall||0)).slice(0,8);
+    if(!rows.length){
+      el.innerHTML='<div style="text-align:center;padding:1rem;color:var(--mute);font-size:.75rem">Tiada data pemain awam lagi</div>';
+      return;
+    }
+    el.replaceChildren();
+    rows.forEach((p,i)=>{
+      const level=dnaLevel2(p.dnaOverall||0);
+      const row=document.createElement('button');
+      row.type='button';
+      row.className='style-result-card';
+      row.style.cssText='display:flex;align-items:center;gap:.7rem;width:100%;text-align:left;padding:.65rem .85rem;background:var(--card);border:1px solid var(--bdr);border-radius:10px;margin-bottom:.42rem;box-shadow:var(--sh);cursor:pointer';
+      const rank=document.createElement('span');rank.textContent=['🥇','🥈','🥉'][i]||String(i+1);rank.style.width='26px';
+      const avatar=document.createElement('span');avatar.textContent=(p.displayName||p.fullName||'?').slice(0,1).toUpperCase();avatar.style.cssText='width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--g),var(--g3));font-weight:800';
+      const details=document.createElement('span');details.style.cssText='flex:1;min-width:0';
+      const name=document.createElement('strong');name.textContent=p.displayName||p.fullName||'Pemain';name.style.display='block';
+      const meta=document.createElement('small');meta.textContent=(p.position||'')+' · '+(p.clubName||'—');details.append(name,meta);
+      const score=document.createElement('strong');score.textContent=String(p.dnaOverall??'—');score.style.color=level.color;
+      row.append(rank,avatar,details,score);row.addEventListener('click',()=>viewPlayerProfile(p.id));el.appendChild(row);
     });
-  }catch(e){el.innerHTML='';console.error('loadLB:',e);}
+  }catch(error){
+    console.error('[PlayPro] Public DNA leaderboard failed:',error);
+    el.textContent='Data pemain awam belum dapat dimuatkan.';
+  }
 }
 
 // Tengok profile pemain lain
@@ -5044,27 +5067,27 @@ function sendMsg(){
 
 
 async function loadStats_strip(){
-  const fields=['ss-liga','ss-kelab','ss-pemain','ss-match'];
+  const ids=['ss-liga','ss-kelab','ss-pemain','ss-match'];
   try{
-    if(!window.SB){
-      fields.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='—';});
-      return;
-    }
-    const [leagues,clubs,players,matches]=await Promise.all([
-      window.SB.from('leagues').select('id',{count:'exact',head:true}).eq('status','active'),
-      window.SB.from('clubs').select('id',{count:'exact',head:true}),
-      window.SB.from('players').select('id',{count:'exact',head:true}).eq('is_active',true),
-      window.SB.from('fixtures').select('id',{count:'exact',head:true}).eq('status','completed')
-    ]);
-    [['ss-liga',leagues],['ss-kelab',clubs],['ss-pemain',players],['ss-match',matches]].forEach(([id,result])=>{
+    const {data,error}=await window.SB.rpc('get_public_home_stats');
+    if(error)throw error;
+    const stats=data||{};
+    const values={
+      'ss-liga':stats.activeLeagues,
+      'ss-kelab':stats.clubsTotal,
+      'ss-pemain':stats.activePlayers,
+      'ss-match':stats.completedMatches
+    };
+    ids.forEach(id=>{
       const el=document.getElementById(id);
-      if(el)el.textContent=result.error?'—':String(result.count??0);
+      if(el)el.textContent=String(values[id]??0);
     });
   }catch(error){
     console.error('[PlayPro] Statistik utama gagal dimuatkan:',error);
-    fields.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='—';});
+    ids.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='—';});
   }
 }
+
 /* ── ONBOARDING ── */
 let _obDocType = 'mykad';
 let _obDocNo = '';
@@ -5612,75 +5635,65 @@ function loadTerokai(){
 
 async function loadTerLeagues(){
   try{
-    var{data}=await window.SB.from('leagues').select('id,name').limit(20);
-    var sel=document.getElementById('tr-liga');
-    if(!sel||!data) return;
-    data.forEach(function(l){
-      var opt=document.createElement('option');
-      opt.value=l.id;
-      opt.textContent=l.name;
-      sel.appendChild(opt);
+    const publicData=await getPublicPlatformData();
+    const select=document.getElementById('tr-liga');
+    if(!select)return;
+    const existing=new Set(Array.from(select.options).map(o=>o.value));
+    (publicData.leagues||[]).forEach(league=>{
+      const label=String(league.name||'Liga').trim();
+      if(!existing.has(league.id)){
+        select.add(new Option(label,league.id));
+        existing.add(league.id);
+      }
     });
-  }catch(e){console.error(e);}
+  }catch(error){console.error('[PlayPro] Liga awam gagal dimuatkan:',error);}
 }
 
 async function loadTerTopDNA(){
-  var el=document.getElementById('ter-top-dna');
-  if(!el) return;
+  const el=document.getElementById('ter-top-dna');
+  if(!el)return;
   try{
-    let data = [];
-    var {data:dbData} = await window.SB.from('players')
-      .select('id,full_name,preferred_name,position,best_position,dna_overall,dna_band,passport_frame,passport_number,date_of_birth,kyc_status,clubs(name)')
-      .not('dna_overall','is',null)
-      .order('dna_overall',{ascending:false}).limit(5);
-    if(dbData && dbData.length > 0) data = dbData;
-    
-    el.innerHTML='';
-    data.forEach(function(p,i){
-      var lv=dnaLevel2(p.dna_overall||0);
-      var dn=p.preferred_name||p.full_name||'—';
-      var pos=p.best_position||p.position||'—';
-      var div=document.createElement('div');
-      div.style.cssText='display:flex;align-items:center;gap:.7rem;padding:.75rem .85rem;background:var(--card);border:1px solid var(--bdr);border-radius:12px;margin-bottom:.45rem;cursor:pointer;transition:transform .15s';
-      div.className='style-result-card';
-      div.innerHTML='<span style="font-size:.95rem;width:26px;text-align:center">'+(['🥇','🥈','🥉'][i]||i+1)+'</span>'
-        +'<div style="width:36px;height:36px;border-radius:10px;border:2px solid '+lv.color+';background:linear-gradient(135deg,var(--g),var(--g3));display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:.9rem">'+dn[0]+'</div>'
-        +'<div style="flex:1;min-width:0"><div style="font-size:.82rem;font-weight:700;color:var(--txt)">'+dn+'</div><div style="font-size:.62rem;color:var(--mute)">'+posCode2(pos)+' · '+(p.clubs?.name||'—')+'</div></div>'
-        +'<div style="text-align:right"><div style="font-size:1.1rem;font-weight:900;color:'+lv.color+'">'+p.dna_overall+'</div><div style="font-size:.48rem;color:'+lv.color+';font-weight:800;text-transform:uppercase">'+lv.title+'</div></div>';
-      div.addEventListener('click',function(){viewPlayerProfile(p.id||p.preferred_name);});
-      el.appendChild(div);
+    const publicData=await getPublicPlatformData();
+    const players=(publicData.players||[])
+      .filter(p=>p.dnaOverall!==null&&p.dnaOverall!==undefined)
+      .sort((a,b)=>Number(b.dnaOverall||0)-Number(a.dnaOverall||0)).slice(0,5);
+    el.replaceChildren();
+    players.forEach((player,index)=>{
+      const row=document.createElement('button');row.type='button';row.className='style-result-card';
+      row.style.cssText='display:flex;align-items:center;gap:.7rem;width:100%;text-align:left;padding:.75rem .85rem;background:var(--card);border:1px solid var(--bdr);border-radius:12px;margin-bottom:.45rem;cursor:pointer';
+      const rank=document.createElement('span');rank.textContent=['🥇','🥈','🥉'][index]||String(index+1);rank.style.width='26px';
+      const name=document.createElement('strong');name.textContent=player.displayName||player.fullName||'Pemain';
+      const meta=document.createElement('small');meta.textContent=(player.position||'—')+' · '+(player.clubName||'—');
+      const info=document.createElement('span');info.style.flex='1';info.append(name,document.createElement('br'),meta);
+      const score=document.createElement('strong');score.textContent=String(player.dnaOverall);score.style.color=dnaLevel2(player.dnaOverall||0).color;
+      row.append(rank,info,score);row.addEventListener('click',()=>viewPlayerProfile(player.id));el.appendChild(row);
     });
-  }catch(e){el.innerHTML='<div style="text-align:center;padding:1rem;color:var(--mute);font-size:.75rem">Gagal muatkan Top DNA</div>';}
+    if(!players.length)el.textContent='Tiada rekod DNA awam.';
+  }catch(error){el.textContent='Gagal memuatkan Top DNA';console.error(error);}
 }
 
 async function loadTerTopScorers(){
-  var el=document.getElementById('ter-top-scorers');
-  if(!el) return;
+  const el=document.getElementById('ter-top-scorers');
+  if(!el)return;
   try{
-    let data = [];
-    var {data:dbData} = await window.SB.from('players')
-      .select('id,full_name,preferred_name,position,best_position,dna_overall,dna_band,passport_number,date_of_birth,kyc_status,clubs(name)')
-      .not('dna_overall','is',null)
-      .order('dna_overall',{ascending:false}).limit(5);
-    if(dbData && dbData.length > 0) data = dbData;
-    
-    el.innerHTML='';
-    data.forEach(function(p,i){
-      var lv=dnaLevel2(p.dna_overall||0);
-      var dn=p.preferred_name||p.full_name||'—';
-      var pos=p.best_position||p.position||'—';
-      var div=document.createElement('div');
-      div.style.cssText='display:flex;align-items:center;gap:.7rem;padding:.75rem .85rem;background:var(--card);border:1px solid var(--bdr);border-radius:12px;margin-bottom:.45rem;cursor:pointer;transition:transform .15s';
-      div.className='style-result-card';
-      div.innerHTML='<span style="font-size:.95rem;width:26px;text-align:center">'+(['🥇','🥈','🥉'][i]||i+1)+'</span>'
-        +'<div style="width:36px;height:36px;border-radius:10px;border:2px solid '+lv.color+';background:linear-gradient(135deg,var(--g),var(--g3));display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:.9rem">'+dn[0]+'</div>'
-        +'<div style="flex:1;min-width:0"><div style="font-size:.82rem;font-weight:700;color:var(--txt)">'+dn+'</div><div style="font-size:.62rem;color:var(--mute)">'+posCode2(pos)+' · '+(p.clubs?.name||'—')+'</div></div>'
-        +'<div style="text-align:right"><div style="font-size:1.1rem;font-weight:900;color:'+lv.color+'">'+p.dna_overall+'</div></div>';
-      div.addEventListener('click',function(){viewPlayerProfile(p.id||p.preferred_name);});
-      el.appendChild(div);
+    const rows=await PublicRepo.topScorers(null,5);
+    el.replaceChildren();
+    rows.forEach((player,index)=>{
+      const row=document.createElement('button');row.type='button';row.className='style-result-card';
+      row.style.cssText='display:flex;align-items:center;gap:.7rem;width:100%;text-align:left;padding:.75rem .85rem;background:var(--card);border:1px solid var(--bdr);border-radius:12px;margin-bottom:.45rem;cursor:pointer';
+      const rank=document.createElement('span');rank.textContent=['🥇','🥈','🥉'][index]||String(index+1);rank.style.width='26px';
+      const info=document.createElement('span');info.style.flex='1';
+      const name=document.createElement('strong');name.textContent=player.fullName||'Pemain';
+      const meta=document.createElement('small');meta.textContent=player.clubName||'Kelab';
+      info.append(name,document.createElement('br'),meta);
+      const goals=document.createElement('strong');goals.textContent=String(player.totalGoals||0)+' gol';
+      row.append(rank,info,goals);row.addEventListener('click',()=>viewPlayerProfile(player.playerId));el.appendChild(row);
     });
-  }catch(e){el.innerHTML='<div style="text-align:center;padding:1rem;color:var(--mute);font-size:.75rem">Gagal muatkan Top Penjaring</div>';}
+    if(!rows.length)el.textContent='Tiada penjaring rasmi direkodkan.';
+  }catch(error){el.textContent='Gagal memuatkan penjaring';console.error(error);}
 }
+
+
 
 function onTerState(){
   // Filter liga ikut negeri (future: query DB)
