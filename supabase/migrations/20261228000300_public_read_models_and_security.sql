@@ -368,16 +368,7 @@ BEGIN
     WHERE n.nspname = 'public'
       AND c.relkind = 'v'
   LOOP
-    IF r.relname NOT IN (
-      'v_standings',
-      'v_top_scorers',
-      'v_profiles_public',
-      'v_seasons',
-      'v_venues',
-      'v_active_suspensions'
-    ) THEN
-      EXECUTE format('REVOKE ALL PRIVILEGES ON TABLE public.%I FROM anon',r.relname);
-    END IF;
+    EXECUTE format('REVOKE ALL PRIVILEGES ON TABLE public.%I FROM anon',r.relname);
   END LOOP;
 END;
 $views$;
@@ -448,7 +439,10 @@ BEGIN
       END IF;
     END IF;
 
-    IF position('search_path' IN r.config) = 0 THEN
+    -- New Fasa 3B functions already use search_path = '' and schema-qualified
+    -- references. Every legacy function gets the fixed public,pg_temp path;
+    -- even existing search_path=public definitions must exclude caller temp schemas.
+    IF position('search_path=""' IN replace(r.config,' ','')) = 0 THEN
       EXECUTE format(
         'ALTER FUNCTION %I.%I(%s) SET search_path = public, pg_temp',
         r.nspname,r.proname,r.identity_args
