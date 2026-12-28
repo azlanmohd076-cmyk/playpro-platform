@@ -69,6 +69,13 @@ test('Coach navigation links point to HOME, PLAYER, and CLUB routes', () => {
 test('HOME Google OAuth callback is rooted at the current deployment origin', () => {
   assert.match(
     homeHtml,
-    /const redirectTo=window\.PLAYPRO_SUPABASE_REDIRECT_URL \|\| window\.location\.origin\+'\/'/
+    /function playProAuthRedirect\(pathname='\/'\)\s*\{\s*const target=new URL\(pathname,window\.location\.origin\);\s*if\(target\.origin!==window\.location\.origin\) throw new Error\('URL pulang auth tidak sah\.'\);\s*return target\.href;\s*\}/
   );
+
+  const start = homeHtml.indexOf("async function doGoogleLogin(mode='login')");
+  const end = homeHtml.indexOf('async function doFacebookLogin()', start);
+  assert.ok(start >= 0 && end > start);
+  const google = homeHtml.slice(start, end);
+  assert.match(google, /provider:'google'/);
+  assert.match(google, /redirectTo:playProAuthRedirect\('\/'\)/);
 });
