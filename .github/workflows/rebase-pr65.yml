@@ -10,7 +10,6 @@ permissions:
 
 jobs:
   rebase:
-    if: startsWith(github.event.head_commit.message, 'ops: run one-time PR65 rebase')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
