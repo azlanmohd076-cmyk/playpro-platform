@@ -102,43 +102,47 @@ AS $function$
     ),'[]'::jsonb),
 
     'players', COALESCE((
-      SELECT jsonb_agg(
-        jsonb_build_object(
-          'id',p.id,
-          'fullName',p.full_name,
-          'displayName',COALESCE(p.preferred_name,p.full_name),
-          'preferredName',p.preferred_name,
-          'position',p.position,
-          'bestPosition',p.best_position,
-          'age',CASE WHEN p.date_of_birth IS NULL THEN NULL
-            ELSE date_part('year',age(CURRENT_DATE,p.date_of_birth))::integer END,
-          'clubId',p.club_id,
-          'clubName',c.name,
-          'photoUrl',p.photo_url,
-          'nationality',p.nationality,
-          'heightCm',p.height_cm,
-          'weightKg',p.weight_kg,
-          'jerseyNumber',p.jersey_number,
-          'passportScore',p.passport_score,
-          'passportBand',p.passport_band,
-          'dnaOverall',p.dna_overall,
-          'dnaTechnical',p.dna_technical,
-          'dnaPhysical',p.dna_physical,
-          'dnaMental',p.dna_mental,
-          'dnaTactical',p.dna_tactical,
-          'dnaBand',p.dna_band,
-          'potentialScore',p.potential_score,
-          'potentialCategory',p.potential_category,
-          'shareUrlSlug',p.share_url_slug,
-          'followerCount',p.follower_count
-        )
+      SELECT jsonb_agg(x.player_json ORDER BY x.dna_order DESC NULLS LAST,x.name_order)
+      FROM (
+        SELECT
+          jsonb_build_object(
+            'id',p.id,
+            'fullName',p.full_name,
+            'displayName',COALESCE(p.preferred_name,p.full_name),
+            'preferredName',p.preferred_name,
+            'position',p.position,
+            'bestPosition',p.best_position,
+            'age',CASE WHEN p.date_of_birth IS NULL THEN NULL
+              ELSE date_part('year',age(CURRENT_DATE,p.date_of_birth))::integer END,
+            'clubId',p.club_id,
+            'clubName',c.name,
+            'photoUrl',p.photo_url,
+            'nationality',p.nationality,
+            'heightCm',p.height_cm,
+            'weightKg',p.weight_kg,
+            'jerseyNumber',p.jersey_number,
+            'passportScore',p.passport_score,
+            'passportBand',p.passport_band,
+            'dnaOverall',p.dna_overall,
+            'dnaTechnical',p.dna_technical,
+            'dnaPhysical',p.dna_physical,
+            'dnaMental',p.dna_mental,
+            'dnaTactical',p.dna_tactical,
+            'dnaBand',p.dna_band,
+            'potentialScore',p.potential_score,
+            'potentialCategory',p.potential_category,
+            'shareUrlSlug',p.share_url_slug,
+            'followerCount',p.follower_count
+          ) AS player_json,
+          p.dna_overall AS dna_order,
+          COALESCE(p.preferred_name,p.full_name) AS name_order
+        FROM public.players AS p
+        LEFT JOIN public.clubs AS c ON c.id = p.club_id
+        WHERE p.is_active = true
+          AND p.is_passport_public = true
         ORDER BY p.dna_overall DESC NULLS LAST,COALESCE(p.preferred_name,p.full_name)
-      )
-      FROM public.players AS p
-      LEFT JOIN public.clubs AS c ON c.id = p.club_id
-      WHERE p.is_active = true
-        AND p.is_passport_public = true
-      LIMIT 100
+        LIMIT 100
+      ) AS x
     ),'[]'::jsonb),
 
     'standings', COALESCE((
@@ -157,31 +161,35 @@ AS $function$
     ),'[]'::jsonb),
 
     'fixtures', COALESCE((
-      SELECT jsonb_agg(
-        jsonb_build_object(
-          'id',f.id,
-          'leagueId',f.league_id,
-          'matchDate',f.match_date,
-          'status',f.status,
-          'venue',f.venue,
-          'homeClubId',f.home_club_id,
-          'awayClubId',f.away_club_id,
-          'homeClub',jsonb_build_object('id',hc.id,'name',hc.name,'logoUrl',hc.logo_url),
-          'awayClub',jsonb_build_object('id',ac.id,'name',ac.name,'logoUrl',ac.logo_url),
-          'matchResults',CASE WHEN mr.is_official THEN jsonb_build_array(
-            jsonb_build_object('homeGoals',mr.home_goals,'awayGoals',mr.away_goals,'isOfficial',true)
-          ) ELSE '[]'::jsonb END,
-          'leagueName',l.name
-        )
+      SELECT jsonb_agg(x.fixture_json ORDER BY x.match_date NULLS LAST,x.fixture_id)
+      FROM (
+        SELECT
+          jsonb_build_object(
+            'id',f.id,
+            'leagueId',f.league_id,
+            'matchDate',f.match_date,
+            'status',f.status,
+            'venue',f.venue,
+            'homeClubId',f.home_club_id,
+            'awayClubId',f.away_club_id,
+            'homeClub',jsonb_build_object('id',hc.id,'name',hc.name,'logoUrl',hc.logo_url),
+            'awayClub',jsonb_build_object('id',ac.id,'name',ac.name,'logoUrl',ac.logo_url),
+            'matchResults',CASE WHEN mr.is_official THEN jsonb_build_array(
+              jsonb_build_object('homeGoals',mr.home_goals,'awayGoals',mr.away_goals,'isOfficial',true)
+            ) ELSE '[]'::jsonb END,
+            'leagueName',l.name
+          ) AS fixture_json,
+          f.match_date,
+          f.id AS fixture_id
+        FROM public.fixtures AS f
+        JOIN public.clubs AS hc ON hc.id = f.home_club_id
+        JOIN public.clubs AS ac ON ac.id = f.away_club_id
+        JOIN public.leagues AS l ON l.id = f.league_id
+        LEFT JOIN public.match_results AS mr ON mr.fixture_id = f.id
+        WHERE f.status <> 'cancelled'::public.fixture_status
         ORDER BY f.match_date NULLS LAST,f.id
-      )
-      FROM public.fixtures AS f
-      JOIN public.clubs AS hc ON hc.id = f.home_club_id
-      JOIN public.clubs AS ac ON ac.id = f.away_club_id
-      JOIN public.leagues AS l ON l.id = f.league_id
-      LEFT JOIN public.match_results AS mr ON mr.fixture_id = f.id
-      WHERE f.status <> 'cancelled'::public.fixture_status
-      LIMIT 100
+        LIMIT 100
+      ) AS x
     ),'[]'::jsonb)
   );
 $function$;
@@ -333,6 +341,10 @@ BEGIN
   END LOOP;
 END;
 $views$;
+
+-- v_profiles_public is a deliberately narrow projection; make it owner-context
+-- because anonymous callers must not regain SELECT on the underlying profiles table.
+ALTER VIEW public.v_profiles_public RESET (security_invoker);
 
 GRANT SELECT ON TABLE
   public.v_standings,
