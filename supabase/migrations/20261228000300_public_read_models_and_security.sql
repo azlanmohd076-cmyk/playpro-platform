@@ -300,6 +300,46 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.get_player_public_match_stats(p_player_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_public boolean;
+  v_result jsonb;
+BEGIN
+  SELECT p.is_active AND (p.is_passport_public OR p.profile_id = (SELECT auth.uid()))
+  INTO v_public
+  FROM public.players AS p
+  WHERE p.id = p_player_id;
+
+  IF COALESCE(v_public,false) IS NOT TRUE THEN
+    RETURN jsonb_build_object('ok',false,'restricted',true);
+  END IF;
+
+  SELECT jsonb_build_object(
+    'ok',true,
+    'apps',COUNT(DISTINCT pms.fixture_id)::integer,
+    'minutes',COALESCE(SUM(pms.minutes_played),0)::integer,
+    'goals',COALESCE(SUM(pms.goals),0)::integer,
+    'assists',COALESCE(SUM(pms.assists),0)::integer,
+    'yellowCards',COALESCE(SUM(pms.yellow_cards),0)::integer,
+    'redCards',COALESCE(SUM(pms.red_cards),0)::integer
+  )
+  INTO v_result
+  FROM public.player_match_stats AS pms
+  JOIN public.match_results AS mr
+    ON mr.fixture_id = pms.fixture_id
+   AND mr.is_official = true
+  WHERE pms.player_id = p_player_id;
+
+  RETURN COALESCE(v_result,jsonb_build_object('ok',true,'apps',0,'minutes',0,'goals',0,'assists',0,'yellowCards',0,'redCards',0));
+END;
+$function$;
+
 -- All anonymous direct table reads are revoked. Public UI uses the safe RPCs below
 -- plus the six explicitly approved views; authenticated app access remains governed
 -- by the existing role/ownership RLS policies.
@@ -429,5 +469,8 @@ GRANT EXECUTE ON FUNCTION public.get_public_platform_data() TO anon,authenticate
 
 REVOKE ALL ON FUNCTION public.get_player_profile(uuid) FROM PUBLIC,authenticated,anon;
 GRANT EXECUTE ON FUNCTION public.get_player_profile(uuid) TO anon,authenticated;
+
+REVOKE ALL ON FUNCTION public.get_player_public_match_stats(uuid) FROM PUBLIC,authenticated,anon;
+GRANT EXECUTE ON FUNCTION public.get_player_public_match_stats(uuid) TO anon,authenticated;
 
 COMMIT;
