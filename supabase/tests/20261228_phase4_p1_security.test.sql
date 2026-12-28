@@ -70,21 +70,19 @@ begin
     raise exception 'Scoped injury read policy is missing expected club/physio/league checks';
   end if;
 
-  select with_check into v_check from pg_policies
-  where schemaname='public' and tablename='player_injuries'
-    and policyname='player_injuries_authorized_insert' and cmd='INSERT';
-  if v_check is null or position('cs.club_id = player_injuries.club_id' in v_check)=0
-     or position('cs.club_id = cs.club_id' in v_check)>0 then
-    raise exception 'player_injuries INSERT physiotherapist club scope is incorrect';
+  -- Direct writes to clinical records are not available through the table API.
+  -- All changes must use an explicitly authorized server-side workflow.
+  if exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='player_injuries'
+      and cmd in ('INSERT','UPDATE')
+  ) then
+    raise exception 'Direct player_injuries INSERT/UPDATE policy remains';
   end if;
-
-  select qual,with_check into v_qual,v_check from pg_policies
-  where schemaname='public' and tablename='player_injuries'
-    and policyname='player_injuries_authorized_update' and cmd='UPDATE';
-  if v_qual is null or v_check is null
-     or position('cs.club_id = player_injuries.club_id' in v_check)=0
-     or position('cs.club_id = cs.club_id' in v_check)>0 then
-    raise exception 'player_injuries UPDATE must bind USING and WITH CHECK to the record club';
+  if has_table_privilege('authenticated','public.player_injuries','insert')
+     or has_table_privilege('authenticated','public.player_injuries','update')
+     or has_table_privilege('authenticated','public.player_injuries','delete') then
+    raise exception 'Direct player_injuries DML privilege remains';
   end if;
 
   -- Coach access to injury risk is linked via coaches.club_id, not coaches.id.
