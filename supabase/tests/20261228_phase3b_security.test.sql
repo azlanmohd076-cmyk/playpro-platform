@@ -81,6 +81,11 @@ BEGIN
     RAISE EXCEPTION 'anon can execute an administrative or match-writing RPC';
   END IF;
 
+  IF has_function_privilege('anon','public.assign_match_observers(uuid,uuid,uuid,uuid)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.assign_match_observers(uuid,uuid,uuid,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'Observer assignment RPC must be authenticated-admin only';
+  END IF;
+
   IF NOT has_function_privilege('authenticated','public.start_match(uuid)','EXECUTE')
      OR NOT has_function_privilege('authenticated','public.record_match_event(uuid,public.match_event_type,uuid,uuid,uuid,smallint,smallint,smallint,text)','EXECUTE')
      OR NOT has_function_privilege('authenticated','public.end_match(uuid,smallint,smallint)','EXECUTE')
