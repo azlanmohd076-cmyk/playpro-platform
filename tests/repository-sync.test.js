@@ -24,5 +24,6 @@ test('player onboarding uses the atomic RPC and surfaces errors', async () => {
   const onboarding = html.slice(start, end)
   assert.match(onboarding, /rpc\('register_my_player'/)
   assert.doesNotMatch(onboarding, /from\('players'\)\.insert/)
-  assert.match(onboarding, /if\(playerResult\.error\) throw playerResult\.error/)
+  assert.match(onboarding, /var rpcError=playerResult\?\.error/)
+  assert.match(onboarding, /if\(rpcError\|\|!rpcOk\)\s*\{[\s\S]*?throw new Error\(String\(errMsg\)\)/)
 })
