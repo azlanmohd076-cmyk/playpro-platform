@@ -4813,10 +4813,7 @@ async function loadStats2Other(pid){
     const {data,error}=await window.SB.rpc('get_player_public_match_stats',{p_player_id:pid});
     if(error)throw error;
     const stats=Array.isArray(data)?data[0]:data;
-    if(!stats||stats.ok!==true){
-      buildSeasonChart2(0,0,0);
-      return;
-    }
+    if(!stats||stats.ok!==true){buildSeasonChart2(0,0,0);return;}
     const apps=Number(stats.apps||0),mins=Number(stats.minutes||0),goals=Number(stats.goals||0);
     const ast=Number(stats.assists||0),yk=Number(stats.yellowCards||0),rk=Number(stats.redCards||0);
     const values={'s2-apps':apps,'s2-mins':mins,'s2-goals':goals,'s2-ast':ast,'s2-yk':yk,'s2-rk':rk};
