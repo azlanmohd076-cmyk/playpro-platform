@@ -214,6 +214,7 @@ async function readOwnProfileFallback(userId){
   return data||null;
 }
 function renderCoach(data){
+  $('accountNotice').classList.add('hidden');
   const {session,coachRow,publicCoach,ownProfile}=data;
   const profile=(publicCoach&&publicCoach.profile)||ownProfile||{};
   const assessor=(publicCoach&&publicCoach.assessor)||null;
@@ -240,7 +241,7 @@ function renderCoach(data){
     fact('Nama akaun',profile.full_name||name),
     fact('Peranan akaun',role),
     fact('Kewarganegaraan',profile.nationality),
-    fact('ID akaun','Disahkan melalui sesi log masuk')
+    fact('Status sesi','Log masuk aktif')
   ].join('');
 
   if(hasCoachRow){
