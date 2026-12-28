@@ -2924,8 +2924,29 @@ async function loadPublicPortal(){
   try{
     const leagues=await LeagueRepo.all('active');
     const filter=document.getElementById('public-league-filter');
-    if(filter && filter.options.length===1) leagues.forEach(l=>filter.add(new Option(l.name+' '+(l.season||''),l.id)));
-    const leagueId=filter?.value||leagues[0]?.id||null;
+    if(filter){
+      const previousValue=filter.value;
+      const seenLabels=new Set();
+      const uniqueLeagues=[];
+      leagues.forEach(league=>{
+        const name=String(league.name||'Liga').trim().replace(/\s+/g,' ');
+        const season=String(league.season||'').trim();
+        const label=season && !name.toLowerCase().includes(season.toLowerCase())
+          ? name+' · '+season
+          : name;
+        const key=label.toLowerCase();
+        if(!seenLabels.has(key)){
+          seenLabels.add(key);
+          uniqueLeagues.push({id:league.id,label});
+        }
+      });
+      while(filter.options.length>1)filter.remove(1);
+      uniqueLeagues.forEach(league=>filter.add(new Option(league.label,league.id)));
+      filter.value=previousValue && uniqueLeagues.some(league=>league.id===previousValue)
+        ? previousValue
+        : '';
+    }
+    const leagueId=filter?.value||null;
     const [standings,fixtures,scorers,suspensions]=await Promise.all([PublicRepo.standings(leagueId),PublicRepo.fixtures(leagueId),PublicRepo.topScorers(leagueId),PublicRepo.suspensions()]);
     const s=document.getElementById('public-standings');
     s.innerHTML=standings.length?'<table class="public-table"><thead><tr><th>Kelab</th><th>P</th><th>GD</th><th>Mata</th></tr></thead><tbody>'+standings.map((r,i)=>'<tr><td><span class="public-team"><span class="public-rank">'+(r.position||i+1)+'</span>'+publicEscape(r.clubName||r.clubs?.name||r.teamName||'Kelab')+'</span></td><td>'+Number(r.played||0)+'</td><td>'+Number(r.goalDifference||r.goal_difference||0)+'</td><td><strong>'+Number(r.points||0)+'</strong></td></tr>').join('')+'</tbody></table>':'<div class="public-empty">Tiada kedudukan tersedia</div>';
@@ -4611,6 +4632,7 @@ function syncWithLocalRegistry(p) {
 async function viewPlayerProfile(elOrId){
   const playerId=typeof elOrId==='string'?elOrId:(elOrId?.dataset?.pid||elOrId||'');
   if(!playerId){toast('❌ ID pemain tidak ditemui');return;}
+  if(!window.SB?.rpc){toast('❌ Sambungan profil awam tidak tersedia');return;}
   const obMask=document.getElementById('onboarding-mask');
   if(obMask) obMask.style.display='none';
   try{
@@ -4618,32 +4640,30 @@ async function viewPlayerProfile(elOrId){
     if(error) throw error;
     const result=Array.isArray(data)?data[0]:data;
     if(!result||result.ok!==true||!result.player){
-      toast('❌ Profil tidak dijumpai atau tidak awam');
+      toast(result?.restricted?'🔒 Profil ini ditetapkan sebagai peribadi.':'❌ Profil pemain tidak ditemui.');
       return;
     }
     const raw=result.player;
     const p={
       id:raw.id,
-      profile_id:raw.profile_id,
       full_name:raw.full_name||raw.preferred_name||'Pemain',
       preferred_name:raw.preferred_name||raw.full_name||'Pemain',
       position:raw.position||'',
-      best_position:raw.position||'',
+      best_position:raw.best_position||raw.position||'',
       preferred_foot:raw.preferred_foot||null,
       photo_url:raw.photo_url||null,
-      date_of_birth:raw.date_of_birth||null,
-      biography:raw.bio||'',
-      bio:raw.bio||'',
+      date_of_birth:null,
+      age_years:raw.age_years??null,
+      biography:raw.biography||raw.bio||'',
+      bio:raw.biography||raw.bio||'',
       nationality:raw.nationality||'',
-      height_cm:raw.height_cm||null,
-      weight_kg:raw.weight_kg||null,
-      jersey_number:raw.jersey_number||null,
-      passport_number:raw.football_passport_no||null,
-      verification_status:raw.verification_status||'unverified',
-      kyc_status:raw.verification_status||'unverified',
-      is_demo:raw.is_demo===true,
-      demo_level:raw.demo_level||null,
-      profile_visibility:raw.profile_visibility||'public',
+      height_cm:raw.height_cm??null,
+      weight_kg:raw.weight_kg??null,
+      jersey_number:raw.jersey_number??null,
+      passport_number:null,
+      verification_status:null,
+      kyc_status:null,
+      profile_visibility:'public',
       clubs:raw.club_name?{name:raw.club_name}:null,
       attributes:result.attributes||{},
       dna_overall:raw.dna_overall??null,
@@ -4651,11 +4671,8 @@ async function viewPlayerProfile(elOrId){
       dna_physical:raw.dna_physical??null,
       dna_mental:raw.dna_mental??null,
       dna_tactical:raw.dna_tactical??null,
-      isRestricted:result.restricted===true
+      isRestricted:false
     };
-    if(p.isRestricted){
-      toast('🔒 Profil ini peribadi. Maklumat penuh tidak dipaparkan.');
-    }
     window._viewingOtherPlayer=p;
     showPlayerModal(p);
   }catch(e){
@@ -4697,7 +4714,7 @@ function renderOtherPassport(p){
   var dna = p.dna_overall || 0;
   var lv = dnaLevel2(dna);
   var pos = p.best_position || p.position || '';
-  var age = p.date_of_birth ? Math.floor((new Date()-new Date(p.date_of_birth))/(365.25*24*3600*1000)) : '—';
+  var age = Number.isFinite(Number(p.age_years)) && p.age_years!==null ? p.age_years : (p.date_of_birth ? Math.floor((new Date()-new Date(p.date_of_birth))/(365.25*24*3600*1000)) : '—');
   var foot = p.preferred_foot === 'left' ? 'Kiri' : p.preferred_foot === 'right' ? 'Kanan' : '—';
 
   var bar = document.getElementById('other-player-bar');
@@ -5027,16 +5044,26 @@ function sendMsg(){
 
 
 async function loadStats_strip(){
+  const fields=['ss-liga','ss-kelab','ss-pemain','ss-match'];
   try{
-    const[{count:p},{count:m}]=await Promise.all([
-      window.SB.from('players').select('*',{count:'exact',head:true}).eq('is_active',true),
-      window.SB.from('fixtures').select('*',{count:'exact',head:true}).eq('status','completed'),
+    if(!window.SB){
+      fields.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='—';});
+      return;
+    }
+    const [leagues,clubs,players,matches]=await Promise.all([
+      window.SB.from('leagues').select('id',{count:'exact',head:true}).eq('status','active'),
+      window.SB.from('clubs').select('id',{count:'exact',head:true}),
+      window.SB.from('players').select('id',{count:'exact',head:true}).eq('is_active',true),
+      window.SB.from('fixtures').select('id',{count:'exact',head:true}).eq('status','completed')
     ]);
-    document.getElementById('ss-liga').textContent='0';
-    document.getElementById('ss-kelab').textContent='0';
-    document.getElementById('ss-pemain').textContent=p||'0';
-    document.getElementById('ss-match').textContent=m||'0';
-  }catch(e){}
+    [['ss-liga',leagues],['ss-kelab',clubs],['ss-pemain',players],['ss-match',matches]].forEach(([id,result])=>{
+      const el=document.getElementById(id);
+      if(el)el.textContent=result.error?'—':String(result.count??0);
+    });
+  }catch(error){
+    console.error('[PlayPro] Statistik utama gagal dimuatkan:',error);
+    fields.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='—';});
+  }
 }
 /* ── ONBOARDING ── */
 let _obDocType = 'mykad';
