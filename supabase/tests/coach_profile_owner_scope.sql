@@ -114,9 +114,29 @@ begin
 
   if has_table_privilege('authenticated', 'public.coaches', 'INSERT')
      or has_table_privilege('authenticated', 'public.coaches', 'UPDATE')
+     or has_any_column_privilege('authenticated', 'public.coaches', 'INSERT')
+     or has_any_column_privilege('authenticated', 'public.coaches', 'UPDATE')
      or has_table_privilege('anon', 'public.coaches', 'INSERT')
-     or has_table_privilege('anon', 'public.coaches', 'UPDATE') then
-    raise exception 'OWNER_SCOPE_TEST_FAILED: direct table write privilege is present';
+     or has_table_privilege('anon', 'public.coaches', 'UPDATE')
+     or has_any_column_privilege('anon', 'public.coaches', 'INSERT')
+     or has_any_column_privilege('anon', 'public.coaches', 'UPDATE') then
+    raise exception 'OWNER_SCOPE_TEST_FAILED: direct table or column write privilege is present';
+  end if;
+
+  if not (
+    select c.relrowsecurity
+    from pg_catalog.pg_class c
+    where c.oid = 'public.coaches'::regclass
+  ) then
+    raise exception 'OWNER_SCOPE_TEST_FAILED: coaches RLS is disabled';
+  end if;
+
+  if exists (
+    select 1 from pg_catalog.pg_policy p
+    where p.polrelid = 'public.coaches'::regclass
+      and p.polcmd in ('a', 'w', '*')
+  ) then
+    raise exception 'OWNER_SCOPE_TEST_FAILED: client-facing INSERT/UPDATE policy is present';
   end if;
 
   if has_function_privilege('anon', 'public.create_my_coach_profile()', 'EXECUTE')
