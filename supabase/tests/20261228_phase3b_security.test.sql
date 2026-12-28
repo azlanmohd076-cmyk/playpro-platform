@@ -1,6 +1,6 @@
 -- PlayPro Fasa 3B security and Option C contract checks.
--- Run after migrations 20261228000100 through 20261228000400 on a disposable DB.
--- This suite reads only catalog/privilege metadata and does not touch business rows.
+-- Run after migrations 00100 through 00400 on the target database.
+-- Catalog/privilege-only DO block: safe for post-apply verification, no business rows changed.
 
 DO $test$
 DECLARE
