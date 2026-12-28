@@ -1,14 +1,8 @@
 {
   "outputDirectory": "public",
   "rewrites": [
-    {
-      "source": "/login",
-      "destination": "/?login=1"
-    },
-    {
-      "source": "/app",
-      "destination": "/app.html"
-    },
+    { "source": "/login", "destination": "/?login=1" },
+    { "source": "/app", "destination": "/app.html" },
     {
       "source": "/player",
       "destination": "/player.html"
