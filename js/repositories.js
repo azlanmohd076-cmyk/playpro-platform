@@ -1300,12 +1300,9 @@ const FollowRepo = {
 ───────────────────────────────────────────────────────────── */
 const SquadRepo = {
   async players(clubId) {
-    const { data, error } = await SB.from('players')
-      .select('id, full_name, date_of_birth, position, jersey_number, nationality, is_active, photo_url')
-      .eq('club_id', clubId).eq('is_active', true)
-      .order('jersey_number', { ascending: true, nullsFirst: false });
+    const { data, error } = await SB.rpc('get_club_roster_players', { p_club_id: clubId });
     if (error) { console.error('[SquadRepo.players]', error.message); return []; }
-    return _norm(data ?? []);
+    return _norm(Array.isArray(data) ? data : []);
   },
   async coaches(clubId) {
     const { data, error } = await SB.from('coaches')
@@ -1315,10 +1312,13 @@ const SquadRepo = {
     return _norm(data ?? []);
   },
   async addPlayer(clubId, input) {
-    const { data, error } = await SB.from('players').insert({
-      club_id: clubId, full_name: input.fullName.trim(), date_of_birth: input.dateOfBirth,
-      position: input.position, jersey_number: Number(input.jerseyNumber), is_active: true,
-    }).select('id, full_name, date_of_birth, position, jersey_number, is_active').single();
+    const { data, error } = await SB.rpc('add_club_roster_player', {
+      p_club_id: clubId,
+      p_full_name: input.fullName.trim(),
+      p_date_of_birth: input.dateOfBirth,
+      p_position: input.position,
+      p_jersey_number: input.jerseyNumber ? Number(input.jerseyNumber) : null,
+    });
     if (!error) cacheInvalidate('players:club:' + clubId);
     return { data: _norm(data), error };
   },
