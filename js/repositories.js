@@ -1331,8 +1331,19 @@ const SquadRepo = {
     return { data: _norm(data), error };
   },
   async deactivate(table, id) {
-    const { error } = await SB.from(table).update({ is_active: false }).eq('id', id);
-    return { error };
+    let result;
+    if (table === 'players') {
+      result = await SB.rpc('deactivate_club_roster_player', { p_player_id: id });
+    } else if (table === 'coaches') {
+      result = await SB.rpc('deactivate_club_roster_coach', { p_coach_id: id });
+    } else {
+      return { error: new Error('Unsupported roster type') };
+    }
+    if (!result.error) {
+      cacheInvalidate('players:club:');
+      cacheInvalidate('coaches:club:');
+    }
+    return { error: result.error };
   },
 };
 
