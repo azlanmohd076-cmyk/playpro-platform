@@ -27,7 +27,7 @@ test('Coach page only calls the no-argument owner RPC and refreshes after succes
 
   assert.match(html, /id="activateCoachPanel"/)
   assert.match(html, /id="activateCoachBtn"[^>]*>Aktifkan Profil Jurulatih</)
-  assert.match(html, /role === 'coach'/)
+  assert.match(html, /role\s*===\s*'coach'/)
   assert.match(html, /SB\.rpc\('create_my_coach_profile'\)/)
   assert.match(html, /await refresh\(\)/)
   assert.doesNotMatch(html, /from\(['"]coaches['"]\)\s*\.\s*(?:insert|upsert|update)/i)
