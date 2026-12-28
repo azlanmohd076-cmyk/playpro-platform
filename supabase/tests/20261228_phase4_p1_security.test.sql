@@ -165,6 +165,13 @@ begin
     raise exception 'Player profile RPC grants are incorrect';
   end if;
 
+  if not has_function_privilege('authenticated','public.deactivate_club_roster_player(uuid)','execute')
+     or not has_function_privilege('authenticated','public.deactivate_club_roster_coach(uuid)','execute')
+     or has_function_privilege('anon','public.deactivate_club_roster_player(uuid)','execute')
+     or has_function_privilege('anon','public.deactivate_club_roster_coach(uuid)','execute') then
+    raise exception 'Scoped roster deactivation RPC grants are incorrect';
+  end if;
+
   -- Both document buckets remain private; legacy unrestricted Storage policies are absent.
   if exists(select 1 from storage.buckets where id in ('player-ic-documents','payment-receipts') and public=true) then
     raise exception 'A sensitive document/receipt bucket is public';
