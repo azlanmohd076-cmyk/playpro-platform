@@ -1586,4 +1586,26 @@ GRANT EXECUTE ON FUNCTION public.finalize_match(uuid) TO authenticated;
 REVOKE ALL ON FUNCTION public.void_match_event(uuid,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.void_match_event(uuid,text) TO authenticated;
 
+
+-- Final privilege boundary: no direct DML/TRUNCATE/REFERENCES/TRIGGER on the
+-- ledger or derived statistics tables. Reads remain subject to the existing RLS.
+REVOKE ALL PRIVILEGES ON TABLE
+  public.match_events,
+  public.match_results,
+  public.player_match_stats,
+  public.standings
+FROM PUBLIC, anon, authenticated;
+
+GRANT SELECT ON TABLE
+  public.match_events,
+  public.match_results,
+  public.player_match_stats,
+  public.standings
+TO authenticated;
+
+-- Observer assignments are managed exclusively through assign_match_observers().
+REVOKE ALL PRIVILEGES ON TABLE public.match_admin_assignments
+FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON TABLE public.match_admin_assignments TO authenticated;
+
 COMMIT;
