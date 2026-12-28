@@ -3340,7 +3340,7 @@ async function doForgot(){
   if(!em){setMsg('l-msg','⚠️ Masukkan emel kau dahulu, kemudian klik "Lupa kata laluan?"','err');return}
   const forgot=document.querySelector('.ls-forgot');
   if(forgot){forgot.style.pointerEvents='none';forgot.setAttribute('aria-disabled','true');}
-  setMsg('l-msg','Menghantar permintaan pemulihan kata laluan…','');
+  setMsg('l-msg','Menghantar permintaan pemulihan kata laluan…','ok');
   try{
     const client=window.getPlayProSupabase?.()||window.SB;
     if(!client?.auth||typeof client.auth.resetPasswordForEmail!=='function'){
