@@ -707,13 +707,26 @@ BEGIN
     WHERE ml.fixture_id = p_fixture_id
       AND ml.club_id = v_fixture.home_club_id
       AND ml.role = 'starter'::public.lineup_role
+      AND ml.confirmed_by IS NOT NULL
+      AND ml.confirmed_at IS NOT NULL
   ) OR NOT EXISTS (
     SELECT 1 FROM public.match_lineups AS ml
     WHERE ml.fixture_id = p_fixture_id
       AND ml.club_id = v_fixture.away_club_id
       AND ml.role = 'starter'::public.lineup_role
+      AND ml.confirmed_by IS NOT NULL
+      AND ml.confirmed_at IS NOT NULL
   ) THEN
-    RAISE EXCEPTION 'Both teams must have at least one registered starter in match_lineups';
+    RAISE EXCEPTION 'Both teams must have at least one confirmed starter in match_lineups';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.match_lineups AS ml
+    WHERE ml.fixture_id = p_fixture_id
+      AND ml.role IN ('starter'::public.lineup_role,'substitute'::public.lineup_role)
+      AND (ml.confirmed_by IS NULL OR ml.confirmed_at IS NULL)
+  ) THEN
+    RAISE EXCEPTION 'Every starter and substitute must be confirmed before kick-off';
   END IF;
 
   IF v_fixture.status = 'in_progress'::public.fixture_status
