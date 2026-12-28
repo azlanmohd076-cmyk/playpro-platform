@@ -1268,10 +1268,24 @@ async function startMatch_wrapped() {
     const awayFormation=link.awayLineup.find(p=>p.formation)?.formation;
     if(homeFormation)document.getElementById('s-home-formation').value=homeFormation;
     if(awayFormation)document.getElementById('s-away-formation').value=awayFormation;
+    const correctionMode=new URLSearchParams(window.location.search).get('correction')==='1';
+    if(correctionMode){
+      const reason=window.prompt('Nyatakan sebab membuka semula keputusan rasmi (minimum 15 aksara):');
+      if(!reason||reason.trim().length<15)throw new Error('Pembetulan dibatalkan: sebab yang cukup jelas diperlukan.');
+      await window.ObserverDI.requestCorrection(reason.trim());
+    }
     const started=await window.ObserverDI.start();M.startEventId=started.event_id||null;
+    M.events=(link.events||[]).filter(e=>e.eventType!=='match_start'&&e.eventType!=='match_end').map(e=>({
+      id:e.id,sequence:e.sequence,type:e.eventType,playerId:e.playerId,
+      playerOffId:e.secondaryPlayerId,clubId:e.clubId,minute:e.minute,half:e.period,
+      homeScore:e.homeScoreAtEvent,awayScore:e.awayScoreAtEvent,persisted:true,ts:new Date(e.createdAt).getTime()
+    }));
+    M.events.forEach(event=>{if(event.playerId&&M.stats[event.playerId])updateStats(event);});
+    const lastEvent=M.events[M.events.length-1];
+    if(lastEvent){M.homeGoals=Number(lastEvent.homeScore||0);M.awayGoals=Number(lastEvent.awayScore||0);}
     document.getElementById('tab-bar').style.display='flex';
     if(!startMatch())throw new Error('UI tidak dapat memulakan perlawanan.');
-    toast('Fixture dan lineup dimuatkan. Event kini disimpan terus ke backend.');
+    toast(correctionMode?'Laporan dibuka semula untuk pembetulan yang diaudit.':'Fixture dan event ledger dimuatkan. Event baharu disimpan terus ke backend.');
   }catch(error){
     console.error('[Match Observer] Start rejected:',error);
     document.getElementById('tab-bar').style.display='none';
