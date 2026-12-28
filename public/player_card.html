@@ -1,63 +1,91 @@
-<!doctype html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PlayPro — Player Card</title></head><body><main id="app">⚽ Memuatkan Player Card…</main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script>
-const SB = supabase.createClient(
-  'https://wxalcnpsbijxfmnzswxd.supabase.co',
-  'sb_publishable_RDvFQ6pDqHwWtbcP3z66RQ__2SzDr6S'
-);
-const app = document.getElementById('app');
-const identifier = new URLSearchParams(window.location.search).get('passport')
-  || new URLSearchParams(window.location.search).get('id');
-
-function showMessage(message) {
-  app.textContent = message;
-}
-
-function addText(tagName, value) {
-  const node = document.createElement(tagName);
-  node.textContent = String(value ?? '—');
-  app.appendChild(node);
-}
-
-async function loadPlayerCard() {
-  if (!identifier) {
-    showMessage('Masukkan nombor Passport atau ID pemain untuk melihat kad.');
-    return;
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PlayPro — Kad Profil Pemain</title>
+<meta name="description" content="Kad profil bola sepak awam PlayPro.">
+<style>
+:root{font-family:Inter,system-ui,sans-serif;color:#0f172a;background:#f1f5f9}
+*{box-sizing:border-box}body{margin:0;padding:24px}
+.card{max-width:520px;margin:24px auto;background:#fff;border:1px solid #e2e8f0;border-radius:20px;overflow:hidden;box-shadow:0 12px 36px rgba(15,23,42,.08)}
+.head{padding:24px;background:linear-gradient(135deg,#0a2e16,#1a5c32);color:white}
+.title{font-size:22px;font-weight:800}.sub{font-size:13px;opacity:.8;margin-top:4px}
+.body{padding:24px}.avatar{width:92px;height:92px;object-fit:cover;border-radius:18px;background:#e2e8f0}
+.name{font-size:22px;font-weight:800;margin:16px 0 4px}.muted{color:#64748b;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
+.item{padding:12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0}
+.label{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#64748b}
+.value{font-size:15px;font-weight:700;margin-top:4px}
+.status{padding:18px;color:#475569;text-align:center}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+<main class="card">
+  <header class="head"><div class="title">⚽ PlayPro Football Passport</div><div class="sub">Kad profil pemain awam</div></header>
+  <section id="content" class="body"><div class="status">Memuatkan profil…</div></section>
+</main>
+<script>
+window.PLAYPRO_SUPABASE_URL='https://wxalcnpsbijxfmnzswxd.supabase.co';
+window.PLAYPRO_SUPABASE_ANON_KEY='sb_publishable_RDvFQ6pDqHwWtbcP3z66RQ__2SzDr6S';
+</script>
+<script src="/js/supabase.js"></script>
+<script>
+(function(){
+  const root=document.getElementById('content');
+  const params=new URLSearchParams(window.location.search);
+  const playerId=params.get('id')||params.get('player');
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  function field(label,value){
+    const box=document.createElement('div');box.className='item';
+    const l=document.createElement('div');l.className='label';l.textContent=label;
+    const v=document.createElement('div');v.className='value';v.textContent=value??'—';
+    box.append(l,v);return box;
   }
-
-  const isUuid = /^[0-9a-f-]{36}$/i.test(identifier);
-  let request = SB.from('players').select(
-    'id,full_name,preferred_name,position,photo_url,club_id,passport_number,kyc_status,dna_overall,dna_technical,dna_physical,dna_mental,dna_tactical,dna_goalkeeper'
-  );
-  request = isUuid
-    ? request.eq('id', identifier)
-    : request.eq('passport_number', identifier);
-
-  const { data, error } = await request.maybeSingle();
-  if (error) {
-    console.error('[Player Card] Database query failed:', error.message);
-    showMessage('Kad pemain tidak dapat dimuatkan buat masa ini.');
-    return;
+  async function load(){
+    if(!playerId||!uuid.test(playerId)){
+      root.textContent='Pautan kad awam memerlukan ID pemain yang sah. Nombor IC/pasport tidak diterima sebagai pencarian.';
+      return;
+    }
+    try{
+      const {data,error}=await window.SB.rpc('get_player_profile',{p_player_id:playerId});
+      if(error)throw error;
+      const result=Array.isArray(data)?data[0]:data;
+      if(!result?.ok||!result.player){
+        root.textContent=result?.restricted?'Profil ini ditetapkan sebagai peribadi.':'Profil pemain tidak dijumpai.';
+        return;
+      }
+      const p=result.player;
+      root.replaceChildren();
+      const img=document.createElement('img');img.className='avatar';img.alt='Gambar profil';
+      img.src=p.photo_url||'/assets/player-placeholder.png';
+      img.onerror=()=>{img.removeAttribute('src');img.alt='Gambar tidak tersedia';};
+      const name=document.createElement('div');name.className='name';name.textContent=p.preferred_name||p.full_name||'Pemain';
+      const meta=document.createElement('div');meta.className='muted';meta.textContent=[p.position,p.club_name].filter(Boolean).join(' · ');
+      const grid=document.createElement('div');grid.className='grid';
+      grid.append(
+        field('Umur',p.age_years??'—'),
+        field('Warganegara',p.nationality||'—'),
+        field('Kaki dominan',p.preferred_foot||'—'),
+        field('Nombor jersi',p.jersey_number??'—'),
+        field('DNA Overall',p.dna_overall??'—'),
+        field('Potensi',p.potential_score??'—')
+      );
+      root.append(img,name,meta);
+      if(p.biography){
+        const bio=document.createElement('p');bio.className='muted';bio.textContent=p.biography;root.append(bio);
+      }
+      root.append(grid);
+      const note=document.createElement('p');note.className='muted';note.textContent='Maklumat identiti, nombor IC, pasport dan KYC tidak dipaparkan pada kad awam.';
+      root.append(note);
+    }catch(error){
+      console.error('[PlayPro Player Card]',error);
+      root.textContent='Profil pemain gagal dimuatkan. Semak pautan atau cuba lagi.';
+    }
   }
-  if (!data) {
-    showMessage('Rekod pemain tidak dijumpai.');
-    return;
-  }
-
-  app.replaceChildren();
-  const title = document.createElement('h1');
-  title.textContent = data.preferred_name || data.full_name || 'Pemain PlayPro';
-  app.appendChild(title);
-  addText('p', 'Passport: ' + (data.passport_number || 'Belum ditetapkan'));
-  addText('p', 'Status KYC: ' + (data.kyc_status || 'unverified'));
-  addText('p', 'DNA OVR: ' + (data.dna_overall ?? '—'));
-  addText('p', 'TEC ' + (data.dna_technical ?? '—')
-    + ' · PHY ' + (data.dna_physical ?? '—')
-    + ' · MEN ' + (data.dna_mental ?? '—')
-    + ' · TAC ' + (data.dna_tactical ?? '—')
-    + ' · GK ' + (data.dna_goalkeeper ?? '—'));
-}
-
-loadPlayerCard().catch(error => {
-  console.error('[Player Card] Unexpected error:', error);
-  showMessage('Kad pemain tidak dapat dimuatkan buat masa ini.');
-});
-</script></body></html>
+  load();
+})();
+</script>
+</body>
+</html>
