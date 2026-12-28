@@ -11,9 +11,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
 <script>
-window.PLAYPRO_SUPABASE_URL='https://muirhenvjruvfxenoaxm.supabase.co';
-window.PLAYPRO_SUPABASE_ANON_KEY='sb_publishable_exWFL10h8zcpyFyEdq7jAw_XoBl2RwZ';
-window.PLAYPRO_SUPABASE_REDIRECT_URL=window.location.origin+'/';
+// Per-origin redirect keeps production and preview flows in their own environment.
+window.PLAYPRO_SUPABASE_REDIRECT_URL = new URL('/', window.location.origin).href;
 </script>
 <script src="/js/supabase.js"></script>
 <script src="/js/repositories.js"></script>
@@ -2823,7 +2822,7 @@ html.dark .portal-card:hover, html.dark .portal-card.on { background:rgba(0,119,
 
       <!-- Social Login Buttons -->
       <div style="display:flex;flex-direction:column;gap:.5rem;margin-bottom:.85rem">
-        <button onclick="doGoogleLogin()" style="display:flex;align-items:center;justify-content:center;gap:.6rem;width:100%;padding:.72rem;border:1.5px solid var(--bdr);border-radius:10px;background:var(--bg2);font-size:.82rem;font-weight:600;color:var(--txt);cursor:pointer;font-family:inherit;transition:.15s" onmouseover="this.style.borderColor='#4285f4'" onmouseout="this.style.borderColor='var(--bdr)'">
+        <button onclick="doGoogleLogin('login')" style="display:flex;align-items:center;justify-content:center;gap:.6rem;width:100%;padding:.72rem;border:1.5px solid var(--bdr);border-radius:10px;background:var(--bg2);font-size:.82rem;font-weight:600;color:var(--txt);cursor:pointer;font-family:inherit;transition:.15s" onmouseover="this.style.borderColor='#4285f4'" onmouseout="this.style.borderColor='var(--bdr)'">
           <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#4285F4" d="M44.5 20H24v8.5h11.8C34.7 33.9 29.8 37 24 37c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 11.8 2 2 11.8 2 24s9.8 22 22 22c11 0 21-8 21-21 0-1.3-.2-2.7-.5-4z"/><path fill="#34A853" d="M6.3 14.7l7 5.1C15 16.1 19.2 13 24 13c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 16.1 2 9.3 7.4 6.3 14.7z"/><path fill="#FBBC05" d="M24 46c5.6 0 10.6-1.9 14.5-5.1l-6.7-5.5C29.8 37 27 38 24 38c-5.7 0-10.6-3.1-11.8-7.5l-7 5.4C8.1 42 15.5 46 24 46z"/><path fill="#EA4335" d="M44.5 20H24v8.5h11.8c-.6 2.3-2 4.3-3.8 5.8l6.7 5.5C42.7 36.3 46 30.6 46 24c0-1.3-.2-2.7-.5-4z"/></svg>
           Teruskan dengan Google
         </button>
@@ -2855,7 +2854,7 @@ html.dark .portal-card:hover, html.dark .portal-card.on { background:rgba(0,119,
 
       <!-- Social signup same as login -->
       <div style="display:flex;flex-direction:column;gap:.5rem;margin-bottom:.85rem">
-        <button onclick="doGoogleLogin()" style="display:flex;align-items:center;justify-content:center;gap:.6rem;width:100%;padding:.72rem;border:1.5px solid var(--bdr);border-radius:10px;background:var(--bg2);font-size:.82rem;font-weight:600;color:var(--txt);cursor:pointer;font-family:inherit">
+        <button onclick="doGoogleLogin('signup')" style="display:flex;align-items:center;justify-content:center;gap:.6rem;width:100%;padding:.72rem;border:1.5px solid var(--bdr);border-radius:10px;background:var(--bg2);font-size:.82rem;font-weight:600;color:var(--txt);cursor:pointer;font-family:inherit">
           <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#4285F4" d="M44.5 20H24v8.5h11.8C34.7 33.9 29.8 37 24 37c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 11.8 2 2 11.8 2 24s9.8 22 22 22c11 0 21-8 21-21 0-1.3-.2-2.7-.5-4z"/><path fill="#34A853" d="M6.3 14.7l7 5.1C15 16.1 19.2 13 24 13c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 16.1 2 9.3 7.4 6.3 14.7z"/><path fill="#FBBC05" d="M24 46c5.6 0 10.6-1.9 14.5-5.1l-6.7-5.5C29.8 37 27 38 24 38c-5.7 0-10.6-3.1-11.8-7.5l-7 5.4C8.1 42 15.5 46 24 46z"/><path fill="#EA4335" d="M44.5 20H24v8.5h11.8c-.6 2.3-2 4.3-3.8 5.8l6.7 5.5C42.7 36.3 46 30.6 46 24c0-1.3-.2-2.7-.5-4z"/></svg>
           Daftar dengan Google
         </button>
@@ -3055,6 +3054,15 @@ async function init(){
   try{
     if(typeof window.updateLencanaNotif==='function') window.updateLencanaNotif();
     const params=new URLSearchParams(window.location.search);
+    if(params.get('login')==='1'){
+      window.setTimeout(()=>{
+        lsSwitch('login');
+        showLogin();
+        if(params.get('password')==='updated'){
+          setMsg('l-msg','✅ Kata laluan berjaya dikemas kini. Log masuk dengan kata laluan baharu.','ok');
+        }
+      },450);
+    }
     const targetPlayer=params.get('player');
     if(targetPlayer)setTimeout(()=>{toast('Muatkan pasport '+targetPlayer+'...');viewPlayerProfile(targetPlayer);},450);
 
@@ -3206,43 +3214,77 @@ function pickRole(r,ic,nm){
 }
 function backRole(){document.getElementById('d-s1').style.display='block';document.getElementById('d-s2').style.display='none'}
 
-  async function doGoogleLogin(){
-  const client=window.getPlayProSupabase?.() || window.SB;
-  if(!client || !client.auth || typeof client.auth.signInWithOAuth!=='function'){
-    toast('Sambungan log masuk belum tersedia. Sila cuba lagi sebentar lagi.');
+function playProAuthRedirect(pathname='/'){
+  const target=new URL(pathname,window.location.origin);
+  if(target.origin!==window.location.origin) throw new Error('URL pulang auth tidak sah.');
+  return target.href;
+}
+function playProAuthErrorText(error,context='login'){
+  const message=String(error?.message||error?.error_description||'');
+  const code=String(error?.code||'');
+  const status=Number(error?.status||error?.statusCode||0);
+  if(/Failed to fetch|NetworkError|Load failed|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED/i.test(message)){
+    return '❌ Tidak dapat menghubungi pelayan PlayPro. Semak sambungan internet dan cuba semula.';
+  }
+  if(/provider is not enabled|provider.*disabled/i.test(message)){
+    return '❌ Log masuk Google belum diaktifkan pada Supabase Auth. Pentadbir perlu mengaktifkan Google provider serta memasukkan OAuth Client ID dan Client Secret.';
+  }
+  if(/redirect.*(not allowed|allow.?list|url)|not on.*allow.?list/i.test(message)){
+    return '❌ URL pulang tidak dibenarkan oleh Supabase Auth. Pentadbir perlu menambah domain ini dalam Auth → URL Configuration → Redirect URLs.';
+  }
+  if(status===429||code==='over_request_rate_limit'||/rate limit|too many requests/i.test(message)){
+    return '❌ Terlalu banyak cubaan dalam tempoh singkat. Tunggu sebentar sebelum mencuba semula.';
+  }
+  if(context==='recovery'&&(/error sending recovery email|unexpected_failure/i.test(message)||status>=500)){
+    return '❌ Supabase menerima permintaan tetapi pelayan e-melnya gagal menghantar mesej pemulihan. Ini bukan semestinya masalah kata laluan atau alamat emel. Pentadbir perlu membaiki SMTP di Supabase Auth → Emails → SMTP Settings.';
+  }
+  if(code==='invalid_credentials'||/invalid login credentials|invalid.*credentials/i.test(message)){
+    return '❌ Emel atau kata laluan tidak sepadan. Semak ejaan dan kata laluan, kemudian cuba semula atau gunakan pemulihan kata laluan.';
+  }
+  if(code==='email_not_confirmed'||/email not confirmed/i.test(message)){
+    return '❌ Alamat emel belum disahkan. Semak emel pengesahan sebelum log masuk.';
+  }
+  const detail=[status?('HTTP '+status):'',code].filter(Boolean).join(' · ');
+  return '❌ '+(message||'Permintaan log masuk gagal.')+(detail?' ('+detail+')':'');
+}
+async function doGoogleLogin(mode='login'){
+  const isSignup=mode==='signup';
+  const client=window.getPlayProSupabase?.()||window.SB;
+  const messageId=isSignup?'d-msg':'l-msg';
+  if(!client?.auth||typeof client.auth.signInWithOAuth!=='function'){
+    setMsg(messageId,'❌ Komponen log masuk belum sedia. Muat semula halaman dan cuba semula.','err');
     return;
   }
-  const rawRole=document.getElementById('d-role')?.value||'';
-  const roleAliases={club_admin:'club_owner',club_manager:'club_owner',league_admin:'organizer'};
-  const selectedRole=roleAliases[rawRole]||rawRole;
-  if(!['player','coach','club_owner','organizer','referee'].includes(selectedRole)){
-    setMsg('d-msg','Pilih peranan dahulu, kemudian tekan Daftar dengan Google.','err');
-    return;
+  let selectedRole='';
+  if(isSignup){
+    const rawRole=document.getElementById('d-role')?.value||'';
+    const aliases={club_admin:'club_owner',club_manager:'club_owner',league_admin:'organizer'};
+    selectedRole=aliases[rawRole]||rawRole;
+    if(!['player','coach','club_owner','organizer','referee'].includes(selectedRole)){
+      setMsg(messageId,'Pilih peranan pendaftaran dahulu, kemudian tekan Daftar dengan Google.','err');
+      return;
+    }
   }
   try{
-    // OAuth does not carry the role selected in the registration form.
-    // Preserve it in this browser tab and consume it after Supabase redirects back.
-    sessionStorage.setItem('playpro_pending_signup_role',selectedRole);
-    sessionStorage.setItem('playpro_pending_signup_role_at',String(Date.now()));
-    const {data:{session:oldSession},error:sessionError}=await client.auth.getSession();
-    if(sessionError) throw sessionError;
-    if(oldSession){
-      const {error:signOutError}=await client.auth.signOut({scope:'local'});
-      if(signOutError) throw signOutError;
+    if(isSignup){
+      sessionStorage.setItem('playpro_pending_signup_role',selectedRole);
+      sessionStorage.setItem('playpro_pending_signup_role_at',String(Date.now()));
     }
-    const redirectTo=window.PLAYPRO_SUPABASE_REDIRECT_URL || window.location.origin+'/';
     const result=await client.auth.signInWithOAuth({
       provider:'google',
-      options:{redirectTo,queryParams:{prompt:'select_account'}}
+      options:{redirectTo:playProAuthRedirect('/'),queryParams:{prompt:'select_account'}}
     });
     if(result?.error) throw result.error;
+    if(!result?.data?.url) throw new Error('Supabase tidak memulangkan URL OAuth untuk Google.');
   }catch(error){
-    try{
-      sessionStorage.removeItem('playpro_pending_signup_role');
-      sessionStorage.removeItem('playpro_pending_signup_role_at');
-    }catch(ignore){}
-    console.error('[PlayPro] Google signup failed:',error);
-    toast('Tidak dapat meneruskan pendaftaran Google. Sila cuba semula.');
+    if(isSignup){
+      try{
+        sessionStorage.removeItem('playpro_pending_signup_role');
+        sessionStorage.removeItem('playpro_pending_signup_role_at');
+      }catch(ignore){}
+    }
+    console.error('[PlayPro] Google OAuth failed:',error);
+    setMsg(messageId,playProAuthErrorText(error,'oauth'),'err');
   }
   }
 async function doFacebookLogin(){
@@ -3266,45 +3308,55 @@ async function doLogin(){
   const pw=document.getElementById('l-pw').value;
   const btn=document.getElementById('l-btn');
   if(!em||!pw){setMsg('l-msg','⚠️ Sila isi emel dan kata laluan','err');return}
-  btn.disabled=true;btn.innerHTML='<span class="spin"></span>Sedang masuk...';
-  const{data,error}=await window.SB.auth.signInWithPassword({email:em,password:pw});
-  btn.disabled=false;btn.textContent='Log Masuk →';
-  if(error){
-    /* P0 REPAIR 2026-07-26 — never blame the user's password for a
-       network failure. "Failed to fetch" means the browser could not
-       reach Supabase at all (paused project / DNS / offline). */
-    const msg=String(error.message||'');
-    let m;
-    if(/Failed to fetch|NetworkError|Load failed|ERR_NAME_NOT_RESOLVED/i.test(msg)){
-      m='❌ Tidak dapat hubungi pelayan PlayPro. Ini masalah sambungan/pelayan, bukan kata laluan anda. Sila cuba sebentar lagi.';
-      console.error('[PlayPro] Supabase unreachable. Check project paused/DNS/URL config.',msg);
-    } else if(msg.includes('Invalid')||msg.includes('credentials')){
-      m='❌ Emel atau kata laluan tidak tepat. Cuba "Lupa kata laluan?" di bawah.';
-    } else if(/Email not confirmed/i.test(msg)){
-      m='❌ Emel belum disahkan. Sila semak inbox (dan folder spam).';
-    } else {
-      m='❌ '+msg;
-    }
-    setMsg('l-msg',m,'err');return;
-  }
-  /* Self-heal: guarantee a profiles row exists for legacy accounts
-     created while the signup trigger / profile write was broken. */
+  btn.disabled=true;
+  btn.innerHTML='<span class="spin"></span>Sedang masuk...';
   try{
-    const{error:healErr}=await window.SB.rpc('ensure_profile_after_signup',{p_full_name:null,p_phone:null});
-    if(healErr) console.warn('[PlayPro] profile self-heal skipped:',healErr.message);
-  }catch(e){ console.warn('[PlayPro] profile self-heal threw:',e&&e.message); }
-  _u=data.user;_pd=null;updateUI();closeLogin();
-  toast('✅ Selamat datang, '+(_u.user_metadata?.full_name||_u.email.split('@')[0])+'!');
-  await routeAuthenticatedUser(_u);
-  if(_tab==='profile')loadProfile();
+    const client=window.getPlayProSupabase?.()||window.SB;
+    if(!client?.auth||typeof client.auth.signInWithPassword!=='function'){
+      throw new Error('Komponen log masuk tidak tersedia. Muat semula halaman.');
+    }
+    const {data,error}=await client.auth.signInWithPassword({email:em,password:pw});
+    if(error) throw error;
+    if(!data?.user) throw new Error('Supabase tidak memulangkan sesi log masuk.');
+    try{
+      const {error:healErr}=await client.rpc('ensure_profile_after_signup',{p_full_name:null,p_phone:null});
+      if(healErr) console.warn('[PlayPro] profile self-heal skipped:',healErr.message);
+    }catch(e){console.warn('[PlayPro] profile self-heal skipped:',e?.message||e);}
+    _u=data.user;_pd=null;updateUI();closeLogin();
+    toast('✅ Selamat datang, '+(_u.user_metadata?.full_name||_u.email?.split('@')[0]||'kembali')+'!');
+    await routeAuthenticatedUser(_u);
+    if(_tab==='profile')loadProfile();
+  }catch(error){
+    console.error('[PlayPro] email/password sign-in failed:',error);
+    setMsg('l-msg',playProAuthErrorText(error,'login'),'err');
+  }finally{
+    btn.disabled=false;
+    btn.textContent='Log Masuk →';
+  }
 }
 
 async function doForgot(){
   const em=document.getElementById('l-em').value.trim();
   if(!em){setMsg('l-msg','⚠️ Masukkan emel kau dahulu, kemudian klik "Lupa kata laluan?"','err');return}
-  const{error}=await window.SB.auth.resetPasswordForEmail(em,{redirectTo:window.location.origin});
-  if(error){setMsg('l-msg','❌ '+error.message,'err');return}
-  setMsg('l-msg','📧 Email reset kata laluan dihantar ke '+em+'. Semak inbox (dan folder spam).','ok');
+  const forgot=document.querySelector('.ls-forgot');
+  if(forgot){forgot.style.pointerEvents='none';forgot.setAttribute('aria-disabled','true');}
+  setMsg('l-msg','Menghantar permintaan pemulihan kata laluan…','');
+  try{
+    const client=window.getPlayProSupabase?.()||window.SB;
+    if(!client?.auth||typeof client.auth.resetPasswordForEmail!=='function'){
+      throw new Error('Komponen pemulihan kata laluan tidak tersedia. Muat semula halaman.');
+    }
+    const {error}=await client.auth.resetPasswordForEmail(em,{
+      redirectTo:playProAuthRedirect('/auth-recovery.html')
+    });
+    if(error) throw error;
+    setMsg('l-msg','📧 Jika akaun bagi alamat ini wujud, pautan pemulihan telah diminta. Semak Inbox dan Spam. Pautan akan membuka halaman tetapan kata laluan PlayPro.','ok');
+  }catch(error){
+    console.error('[PlayPro] password recovery request failed:',error);
+    setMsg('l-msg',playProAuthErrorText(error,'recovery'),'err');
+  }finally{
+    if(forgot){forgot.style.pointerEvents='';forgot.removeAttribute('aria-disabled');}
+  }
 }
 
 async function doRegister(){
