@@ -81,10 +81,13 @@ BEGIN
       SELECT 1
       FROM public.referee_assignments AS ra
       JOIN public.referees AS r ON r.id = ra.referee_id
+      JOIN public.profiles AS p ON p.id = r.profile_id
       WHERE ra.fixture_id = p_fixture_id
         AND ra.role = 'main_referee'::public.fixture_official_role
         AND r.profile_id = v_uid
         AND r.is_active = true
+        AND p.is_active = true
+        AND p.role = 'referee'::public.user_role
     );
 
   IF NOT v_authorized THEN
