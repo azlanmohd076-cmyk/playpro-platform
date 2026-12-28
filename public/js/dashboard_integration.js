@@ -527,13 +527,15 @@ const ObserverDI = {
     const fixture=await MatchRepo.getFixture(this.fixtureId);
     if(!fixture)return null;
     if(!fixture.homeClub?.id||!fixture.awayClub?.id)throw new Error('Kedua-dua pasukan fixture belum dipadankan.');
-    const [homeLineup,awayLineup]=await Promise.all([
+    const [homeLineup,awayLineup,events]=await Promise.all([
       MatchRepo.lineup(this.fixtureId,fixture.homeClub.id),
-      MatchRepo.lineup(this.fixtureId,fixture.awayClub.id)
+      MatchRepo.lineup(this.fixtureId,fixture.awayClub.id),
+      MatchRepo.events(this.fixtureId)
     ]);
     this.fixture=fixture;this.homeLineup=homeLineup||[];this.awayLineup=awayLineup||[];
     return {
       fixture,homeLineup:this.homeLineup,awayLineup:this.awayLineup,
+      events:(events||[]).filter(event=>!event.isCancelled),
       players:[
         ...this.homeLineup.map(row=>this._mapLineupPlayer(row,'home')),
         ...this.awayLineup.map(row=>this._mapLineupPlayer(row,'away'))
@@ -578,6 +580,15 @@ const ObserverDI = {
     if(!this.fixtureId||!this.ended)throw new Error('Laporan belum ditamatkan oleh operator.');
     const {data,error}=await SB.rpc('finalize_match',{p_fixture_id:this.fixtureId});
     if(error)throw error;return data||{ok:true};
+  },
+  async requestCorrection(reason){
+    if(!this.fixtureId)throw new Error('Fixture belum dipilih.');
+    const {data,error}=await SB.rpc('request_match_result_correction',{
+      p_fixture_id:this.fixtureId,p_reason:reason
+    });
+    if(error)throw error;
+    this.started=true;this.ended=false;
+    return data||{ok:true};
   },
   async voidEvent(eventId,reason){
     if(!this.fixtureId||!eventId)throw new Error('Event tidak sah.');
