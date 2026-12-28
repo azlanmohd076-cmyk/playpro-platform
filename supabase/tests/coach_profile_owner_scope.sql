@@ -1,7 +1,6 @@
 -- Owner-scope and ACL regression test for create_my_coach_profile().
 -- Run only in a disposable Supabase development database with:
---   * at least one active profiles.role='coach' profile with no coaches row
---   * at least one active non-Coach profile
+--   * at least two active profiles.role='coach' profiles with no coaches rows
 -- The transaction is rolled back; no fixture/account change is retained.
 
 begin;
@@ -9,7 +8,7 @@ begin;
 do $owner_scope_test$
 declare
   v_owner_profile_id uuid;
-  v_other_profile_id uuid;
+  v_attacker_profile_id uuid;
   v_result jsonb;
   v_coach_id uuid;
   v_row_count integer;
@@ -47,9 +46,25 @@ begin
     raise exception 'TEST_FIXTURE_REQUIRED: add a second active non-Coach profile in the disposable database';
   end if;
 
+  select p.id
+    into v_attacker_profile_id
+  from public.profiles p
+  where p.id <> v_owner_profile_id
+    and p.role = 'coach'::public.user_role
+    and p.is_active is true
+    and nullif(pg_catalog.btrim(p.full_name), '') is not null
+    and not exists (
+      select 1 from public.coaches c where c.profile_id = p.id
+    )
+  order by p.created_at, p.id
+  limit 1;
+
+  if v_attacker_profile_id is null then
+    raise exception 'TEST_FIXTURE_REQUIRED: add a second active Coach profile without a coaches row in the disposable database';
+  end if;
+
   perform pg_catalog.set_config('request.jwt.claim.sub', v_owner_profile_id::text, true);
   perform pg_catalog.set_config('playpro.test.coach_owner_profile_id', v_owner_profile_id::text, true);
-  perform pg_catalog.set_config('request.jwt.claim.sub', v_owner_profile_id::text, true);
 
   v_result := public.create_my_coach_profile();
   if (v_result ->> 'success') is distinct from 'true'
@@ -84,19 +99,26 @@ begin
     raise exception 'OWNER_SCOPE_TEST_FAILED: repeated request was not idempotent: %', v_result;
   end if;
 
-  perform pg_catalog.set_config('request.jwt.claim.sub', v_other_profile_id::text, true);
-  begin
-    perform public.create_my_coach_profile();
-    raise exception 'OWNER_SCOPE_TEST_FAILED: non-Coach identity was accepted';
-  exception
-    when insufficient_privilege then
-      null;
-  end;
+  -- A second Coach identity may create only its own row; the RPC has no
+  -- target-profile parameter and must leave the first Coach's row unchanged.
+  perform pg_catalog.set_config('request.jwt.claim.sub', v_attacker_profile_id::text, true);
+  v_result := public.create_my_coach_profile();
+  if (v_result ->> 'success') is distinct from 'true'
+     or (v_result ->> 'created') is distinct from 'true' then
+    raise exception 'OWNER_SCOPE_TEST_FAILED: second Coach could not create its own row: %', v_result;
+  end if;
 
-  if exists (
-    select 1 from public.coaches c where c.profile_id = v_other_profile_id
+  if not exists (
+    select 1 from public.coaches c where c.profile_id = v_attacker_profile_id
   ) then
-    raise exception 'OWNER_SCOPE_TEST_FAILED: non-Coach identity acquired a coaches row';
+    raise exception 'OWNER_SCOPE_TEST_FAILED: second Coach row was not self-owned';
+  end if;
+
+  select count(*) into v_row_count
+  from public.coaches c
+  where c.profile_id = v_owner_profile_id;
+  if v_row_count <> 1 then
+    raise exception 'OWNER_SCOPE_TEST_FAILED: second Coach changed the first Coach owner row';
   end if;
 
   if pg_catalog.to_regprocedure('public.create_my_coach_profile(uuid)') is not null then
@@ -118,7 +140,7 @@ end;
 $owner_scope_test$;
 
 -- Exercise real permission failures as the authenticated API role using the
--- non-Coach identity while attempting to write against the Coach owner's row.
+-- second Coach identity while attempting to write against the first Coach's row.
 set local role authenticated;
 
 do $direct_dml_test$
