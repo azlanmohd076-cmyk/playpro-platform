@@ -413,7 +413,7 @@ BEGIN
     FROM pg_class AS c
     JOIN pg_namespace AS n ON n.oid = c.relnamespace
     WHERE n.nspname = 'public'
-      AND c.relkind IN ('r','p')
+      AND c.relkind IN ('r','p','m','f')
   LOOP
     EXECUTE format('REVOKE ALL PRIVILEGES ON TABLE public.%I FROM anon',r.relname);
   END LOOP;
