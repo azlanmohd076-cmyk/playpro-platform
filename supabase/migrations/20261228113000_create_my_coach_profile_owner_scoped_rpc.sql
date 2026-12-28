@@ -4,6 +4,9 @@
 -- Coach-persona eligibility check for creating the user's own dormant row.
 begin;
 
+-- The legacy standalone unique index (if present) is in public with the table.
+set local search_path = public, pg_temp;
+
 do $migration$
 declare
   v_profile_attnum smallint;
@@ -36,7 +39,7 @@ begin
   ) then
     -- A legacy migration may already have created the equivalent standalone
     -- unique index. Attach it as a named constraint instead of duplicating it.
-    select pg_catalog.format('%I.%I', n.nspname, idx.relname)
+    select idx.relname
       into v_existing_unique_index
     from pg_catalog.pg_index i
     join pg_catalog.pg_class idx on idx.oid = i.indexrelid
@@ -57,7 +60,7 @@ begin
 
     if v_existing_unique_index is not null then
       execute pg_catalog.format(
-        'alter table public.coaches add constraint coaches_profile_id_unique unique using index %s',
+        'alter table public.coaches add constraint coaches_profile_id_unique unique using index %I',
         v_existing_unique_index
       );
     else
