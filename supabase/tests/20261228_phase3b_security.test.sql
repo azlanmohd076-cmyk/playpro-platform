@@ -34,6 +34,12 @@ BEGIN
     RAISE EXCEPTION 'Unapproved anonymous view grants remain: %',v_bad;
   END IF;
 
+  -- The public suspension view keeps its existing column contract but must
+  -- redact internal disciplinary notes for direct anonymous view readers.
+  IF position('NULL::text' IN pg_get_viewdef('public.v_active_suspensions'::regclass,true)) = 0 THEN
+    RAISE EXCEPTION 'v_active_suspensions does not redact internal reason_notes';
+  END IF;
+
   IF has_table_privilege('anon','public.players','SELECT') THEN
     RAISE EXCEPTION 'anon can still SELECT public.players';
   END IF;
