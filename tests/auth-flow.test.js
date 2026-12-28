@@ -62,7 +62,7 @@ test('missing Supabase SDK returns explicit errors instead of fake auth success'
 test('Auth provider and recovery errors expose actionable guidance', async () => {
   const html = await readFile('public/index.html', 'utf8')
   assert.match(html, /provider is not enabled/)
-  assert.match(html, /Google Client ID dan Client Secret/)
+  assert.match(html, /OAuth Client ID dan Client Secret/)
   assert.match(html, /SMTP Settings/)
   assert.match(html, /over_request_rate_limit/)
   assert.match(html, /invalid_credentials/)
