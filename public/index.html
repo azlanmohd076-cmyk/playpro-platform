@@ -3460,8 +3460,8 @@ async function doLogout(){
   }catch(error){
     console.error('[PlayPro] Logout failed; clearing this device session:',error);
     // Clear only this project's Supabase auth token; preserve language and app preferences.
-    try{localStorage.removeItem('sb-muirhenvjruvfxenoaxm-auth-token');}catch(e){}
-    try{sessionStorage.removeItem('sb-muirhenvjruvfxenoaxm-auth-token');}catch(e){}
+    try{localStorage.removeItem('sb-wxalcnpsbijxfmnzswxd-auth-token');}catch(e){}
+    try{sessionStorage.removeItem('sb-wxalcnpsbijxfmnzswxd-auth-token');}catch(e){}
   }
   _u=null;_pd=null;
   window.location.replace('/?signed_out=1');
